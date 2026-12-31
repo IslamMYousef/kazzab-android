@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.1.0"
-  VERSION_CODE: "3"
+  VERSION_NAME: "1.1.1"
+  VERSION_CODE: "4"
 
 jobs:
   build:
@@ -64,8 +64,8 @@ jobs:
             - APK جاهز للتركيب (أندرويد ٥.٠ وأحدث، كل المعماريات).
             - AAB للمتجر.
           files: |
-            build/kazzab-1.1.0.apk
-            build/kazzab-1.1.0.aab
+            build/kazzab-1.1.1.apk
+            build/kazzab-1.1.1.aab
 
       - name: Badging
         run: head -8 build/badging.txt
