@@ -768,7 +768,7 @@
     swapBusy = true;
     setTimeout(function () {
       swapBusy = false;
-      try { swapFaces(document.getElementById('app') || document.body); } catch (e) {}
+      try { swapFaces(document.body); } catch (e) {}
     }, 60);
   }
 
