@@ -58,6 +58,10 @@ print("dex added:", apk)
 PY
 
 # ---------- 5) التوقيع ----------
+if [ -z "${KZ_SIGNING_JSON:-}" ] && [ -f "$ROOT/signing.json" ]; then
+  KZ_SIGNING_JSON="$(cat "$ROOT/signing.json")"
+  export KZ_SIGNING_JSON
+fi
 if [ -n "${KZ_SIGNING_JSON:-}" ]; then
   KS_PATH="$OUT/keystore.jks"
   export KS_PATH
