@@ -1,0 +1,737 @@
+/* ============================================================
+   «من الكذاب؟» — طبقة الطعم الجديد (kz-plus)
+   - طاولة أوفلاين: تمرير الموبايل بين اللاعبين، من غير نت خالص
+   - حزمة «سهرة مصرية» جديدة
+   - أصوات متولّدة من المتصفح (Web Audio) — تشتغل أوفلاين
+   - عدّاد وقت لكل تلميح + اهتزاز + نتيجة نهائية وترتيب
+   ============================================================ */
+(function () {
+  'use strict';
+  if (window.KZP) return;
+
+  var VERSION = '1.0.0';
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem('kzp_' + k); return v == null ? d : v; } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('kzp_' + k, String(v)); } catch (e) {} }
+  };
+
+  /* ---------------- أصوات (Web Audio، من غير أي ملفات) ---------------- */
+  var AC = null;
+  function actx() {
+    if (AC) return AC;
+    try {
+      var C = window.AudioContext || window.webkitAudioContext;
+      if (!C) return null;
+      AC = new C();
+    } catch (e) { AC = null; }
+    return AC;
+  }
+  function tone(freq, dur, type, vol, delay) {
+    var ac = actx();
+    if (!ac) return;
+    try {
+      if (ac.state === 'suspended' && ac.resume) ac.resume();
+      var t0 = ac.currentTime + (delay || 0);
+      var o = ac.createOscillator();
+      var g = ac.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.0001, t0);
+      g.gain.exponentialRampToValueAtTime(vol || 0.15, t0 + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  function slide(f1, f2, dur, type, vol) {
+    var ac = actx();
+    if (!ac) return;
+    try {
+      var t0 = ac.currentTime;
+      var o = ac.createOscillator(), g = ac.createGain();
+      o.type = type || 'sine';
+      o.frequency.setValueAtTime(f1, t0);
+      o.frequency.exponentialRampToValueAtTime(Math.max(30, f2), t0 + dur);
+      g.gain.setValueAtTime(vol || 0.14, t0);
+      g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+      o.connect(g); g.connect(ac.destination);
+      o.start(t0); o.stop(t0 + dur + 0.02);
+    } catch (e) {}
+  }
+  var SND = {
+    tap: function () { tone(660, 0.07, 'triangle', 0.10); },
+    soft: function () { tone(420, 0.06, 'sine', 0.07); },
+    whoosh: function () { slide(880, 220, 0.22, 'sine', 0.10); },
+    tick: function () { tone(1200, 0.035, 'square', 0.05); },
+    alarm: function () { tone(300, 0.16, 'sawtooth', 0.12); tone(220, 0.2, 'sawtooth', 0.10, 0.16); },
+    reveal: function () { tone(523, 0.12, 'triangle', 0.13); tone(659, 0.12, 'triangle', 0.13, 0.12); tone(784, 0.22, 'triangle', 0.13, 0.24); },
+    bad: function () { slide(320, 120, 0.4, 'sawtooth', 0.13); },
+    win: function () { [523, 659, 784, 1047].forEach(function (f, i) { tone(f, 0.2, 'triangle', 0.13, i * 0.11); }); },
+    pop: function () { tone(880, 0.05, 'square', 0.08); }
+  };
+  function buzz(ms) {
+    try {
+      if (window.KZApp && window.KZApp.vibrate) { window.KZApp.vibrate(ms); return; }
+      if (navigator.vibrate) navigator.vibrate(ms);
+    } catch (e) {}
+  }
+
+  /* ---------------- حزمة «سهرة مصرية» ---------------- */
+  var EGY = [
+    ['فول', 'طعمية'], ['كشري', 'مكرونة بالبشاميل'], ['محشي', 'ورق عنب'],
+    ['ملوخية', 'سبانخ'], ['بامية', 'فاصوليا'], ['فتة', 'رقاق'],
+    ['حواوشي', 'سجق'], ['كبدة', 'قوانص'], ['رز بلبن', 'مهلبية'],
+    ['بسبوسة', 'بصمة'], ['كنافة', 'قطايف'], ['أم علي', 'رز بلبن'],
+    ['شاي', 'كركديه'], ['عرقسوس', 'تمر هندي'], ['سحلب', 'حمص الشام'],
+    ['عيش بلدي', 'عيش فينو'], ['جبنة رومي', 'جبنة قديمة'], ['بيض مقلي', 'بيض مسلوق'],
+    ['توكتوك', 'ميكروباص'], ['أتوبيس', 'مترو'], ['قطر', 'مترو الأنفاق'],
+    ['تاكسي', 'أوبر'], ['عجلة', 'موتوسيكل'], ['مركب', 'فلوكة'],
+    ['الكورنيش', 'الممشى'], ['السوق', 'المول'], ['السينما', 'المسرح'],
+    ['البحر', 'حمام السباحة'], ['الرمل', 'الطين'], ['الشمس', 'القمر'],
+    ['شتا', 'خريف'], ['صيف', 'ربيع'], ['مطر', 'برد'],
+    ['مدرسة', 'جامعة'], ['امتحان', 'واجب'], ['مدرس', 'دكتور'],
+    ['موبايل', 'تابلت'], ['شاحن', 'باور بانك'], ['سماعة', 'سبيكر'],
+    ['واتساب', 'تيليجرام'], ['فيسبوك', 'تيك توك'], ['يوتيوب', 'نتفليكس'],
+    ['كورة', 'بلاي ستيشن'], ['الأهلي', 'الزمالك'], ['استاد', 'ملعب'],
+    ['عيد', 'جمعة'], ['فرح', 'سبوع'], ['عزومة', 'خروجة'],
+    ['بابا', 'جدو'], ['ماما', 'تيتة'], ['عم', 'خال'], ['خالة', 'عمة'],
+    ['الجيران', 'الأصحاب'], ['الشغل', 'المذاكرة'], ['المرتب', 'المصروف'],
+    ['دكان', 'سوبر ماركت'], ['صيدلية', 'مستشفى'], ['حلاق', 'كوافير'],
+    ['مفتاح', 'قفل'], ['مراية', 'شباك'], ['تليفزيون', 'راديو'],
+    ['مروحة', 'تكييف'], ['بلكونة', 'سطح'], ['أسانسير', 'سلم'],
+    ['غسالة', 'تلاجة'], ['ميكروويف', 'بوتاجاز'], ['كوباية', 'فنجان']
+  ];
+  function registerPack() {
+    try {
+      if (!window.PACKS) return;
+      window.PACKS.sahra = {
+        name: 'سهرة مصرية',
+        premium: false,
+        pairs: EGY.map(function (p) { return [p[0], p[1]]; })
+      };
+    } catch (e) {}
+  }
+
+  /* ---------------- تنسيق الشاشات ---------------- */
+  var CSS = ''
+    + '.kzp-ov{position:fixed;inset:0;z-index:2147483000;background:#12100E;color:#F5EFE6;'
+    + 'font-family:inherit;overflow-y:auto;-webkit-overflow-scrolling:touch;padding:18px 16px calc(24px + env(safe-area-inset-bottom));'
+    + 'box-sizing:border-box;direction:rtl;text-align:right}'
+    + '.kzp-ov *{box-sizing:border-box}'
+    + '.kzp-wrap{max-width:520px;margin:0 auto;display:flex;flex-direction:column;gap:14px;min-height:100%}'
+    + '.kzp-h1{font-size:26px;font-weight:800;margin:4px 0 0;color:#F0A21B;letter-spacing:.2px}'
+    + '.kzp-sub{font-size:14px;color:#A79C8E;line-height:1.6;margin:0}'
+    + '.kzp-card{background:#1B1712;border:1px solid #2C251C;border-radius:18px;padding:16px;display:flex;flex-direction:column;gap:12px}'
+    + '.kzp-lbl{font-size:13px;color:#A79C8E;font-weight:700}'
+    + '.kzp-chips{display:flex;flex-wrap:wrap;gap:8px}'
+    + '.kzp-chip{background:#241E17;border:1px solid #352C21;color:#E8DFD2;border-radius:12px;padding:9px 13px;'
+    + 'font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}'
+    + '.kzp-chip.on{background:#F0A21B;border-color:#F0A21B;color:#171310}'
+    + '.kzp-btn{width:100%;border:0;border-radius:16px;padding:16px;font-size:17px;font-weight:800;font-family:inherit;'
+    + 'background:#2A231B;color:#F5EFE6;cursor:pointer}'
+    + '.kzp-btn:active{transform:scale(.99)}'
+    + '.kzp-btn.pri{background:linear-gradient(180deg,#F7B53C,#E0901A);color:#1A1410}'
+    + '.kzp-btn.ghost{background:transparent;border:1px solid #3A3126;color:#C9BFB2;font-size:15px;padding:13px}'
+    + '.kzp-big{font-size:22px;font-weight:800;line-height:1.5}'
+    + '.kzp-word{font-size:34px;font-weight:900;text-align:center;padding:26px 12px;border-radius:18px;'
+    + 'background:radial-gradient(circle at 50% 0%,#2E2417,#191510);border:1px solid #3B2F1F;color:#F0A21B}'
+    + '.kzp-hidden{font-size:26px;font-weight:800;text-align:center;padding:34px 12px;border-radius:18px;'
+    + 'border:2px dashed #3B2F1F;color:#8C8073;cursor:pointer;background:#181410}'
+    + '.kzp-in{width:100%;background:#100E0B;border:1px solid #352C21;border-radius:14px;color:#F5EFE6;'
+    + 'padding:14px;font-size:16px;font-family:inherit;text-align:right}'
+    + '.kzp-bar{height:10px;border-radius:99px;background:#241E17;overflow:hidden}'
+    + '.kzp-bar i{display:block;height:100%;background:linear-gradient(90deg,#F0A21B,#E2601A);width:100%;'
+    + 'transition:width .2s linear}'
+    + '.kzp-timer{font-size:15px;font-weight:800;color:#F0A21B;text-align:left;direction:ltr}'
+    + '.kzp-list{display:flex;flex-direction:column;gap:8px}'
+    + '.kzp-row{display:flex;gap:10px;align-items:center;justify-content:space-between;background:#1B1712;'
+    + 'border:1px solid #2C251C;border-radius:14px;padding:12px 14px;font-size:15px}'
+    + '.kzp-row .n{font-weight:800}'
+    + '.kzp-row .c{color:#A79C8E;font-size:13px;flex:1;text-align:left;direction:rtl}'
+    + '.kzp-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}'
+    + '.kzp-pick{background:#241E17;border:1px solid #352C21;border-radius:14px;padding:14px 10px;font-size:15px;'
+    + 'font-weight:700;color:#E8DFD2;font-family:inherit;cursor:pointer;text-align:center}'
+    + '.kzp-pick.on{background:#3A2A12;border-color:#F0A21B;color:#F7C25A}'
+    + '.kzp-flip{perspective:900px}'
+    + '.kzp-flip .in{position:relative;transform-style:preserve-3d;transition:transform .6s cubic-bezier(.2,.8,.2,1)}'
+    + '.kzp-flip.go .in{transform:rotateY(180deg)}'
+    + '.kzp-face{backface-visibility:hidden;-webkit-backface-visibility:hidden}'
+    + '.kzp-face.back{position:absolute;inset:0;transform:rotateY(180deg);display:flex;align-items:center;justify-content:center}'
+    + '.kzp-badge{display:inline-block;background:#2A2013;color:#F0A21B;border:1px solid #4A3A20;border-radius:99px;'
+    + 'padding:5px 12px;font-size:12px;font-weight:800}'
+    + '.kzp-ok{color:#5FD07A}.kzp-no{color:#FF7A6B}'
+    + '.kzp-entry{display:flex;align-items:center;gap:10px;background:linear-gradient(180deg,#241C12,#1A1510);'
+    + 'border:1px solid #4A3A20;border-radius:16px;padding:14px 16px;cursor:pointer;margin:10px 0 2px}'
+    + '.kzp-entry b{font-size:16px;color:#F5EFE6}'
+    + '.kzp-entry span{font-size:12px;color:#A79C8E;display:block;margin-top:3px}'
+    + '.kzp-entry .ic{font-size:22px}'
+    + '.kzp-conf{position:absolute;width:9px;height:14px;border-radius:2px;opacity:.95;animation:kzpfall 1.9s linear forwards}'
+    + '@keyframes kzpfall{to{transform:translateY(105vh) rotate(540deg);opacity:.15}}'
+    + '.kzp-medal{font-size:14px;font-weight:900;width:26px;height:26px;line-height:26px;text-align:center;'
+    + 'border-radius:9px;background:#2A231B;color:#C9BFB2}'
+    + '.kzp-medal.rank-1{background:#F0A21B;color:#171310}'
+    + '.kzp-medal.rank-2{background:#8E8A83;color:#14110E}'
+    + '.kzp-medal.rank-3{background:#A9683A;color:#14110E}'
+    + '.kzp-foot{font-size:11px;color:#6E645A;text-align:center;padding-top:6px}';
+
+  function injectCSS() {
+    if (document.getElementById('kzp-css')) return;
+    var st = document.createElement('style');
+    st.id = 'kzp-css';
+    st.appendChild(document.createTextNode(CSS));
+    (document.head || document.documentElement).appendChild(st);
+  }
+
+  /* ---------------- الحالة ---------------- */
+  var S = null;
+  var ov = null;
+
+  function esc(s) {
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function rnd(n) { return Math.floor(Math.random() * n); }
+  function pickPack(id) {
+    var p = (window.PACKS || {})[id];
+    if (p && p.pairs && p.pairs.length) return p;
+    var keys = Object.keys(window.PACKS || {});
+    for (var i = 0; i < keys.length; i++) {
+      var q = window.PACKS[keys[i]];
+      if (q && q.pairs && q.pairs.length > 5) return q;
+    }
+    return null;
+  }
+  function packList() {
+    var out = [];
+    var P = window.PACKS || {};
+    Object.keys(P).forEach(function (id) {
+      var p = P[id];
+      if (!p || !p.pairs || p.pairs.length < 8) return;
+      var nm = String(p.name || id);
+      /* العربي بس — الحزم الإنجليزي والفلبيني مالهاش لازمة في طاولة مصرية */
+      if (id !== 'sahra' && !/[\u0600-\u06FF]/.test(nm)) return;
+      out.push({ id: id, name: nm, n: p.pairs.length });
+    });
+    out.sort(function (a, b) {
+      if (a.id === 'sahra') return -1;
+      if (b.id === 'sahra') return 1;
+      return 0;
+    });
+    return out;
+  }
+  function defNames(n) {
+    var base = ['لاعيب ١', 'لاعيب ٢', 'لاعيب ٣', 'لاعيب ٤', 'لاعيب ٥', 'لاعيب ٦', 'لاعيب ٧', 'لاعيب ٨', 'لاعيب ٩', 'لاعيب ١٠'];
+    var a = [];
+    for (var i = 0; i < n; i++) a.push({ name: base[i] || ('لاعيب ' + (i + 1)), score: 0 });
+    return a;
+  }
+  function newGame(cfg) {
+    return {
+      cfg: cfg,
+      players: defNames(cfg.count).map(function (p, i) {
+        return { name: (cfg.names && cfg.names[i]) || p.name, score: 0 };
+      }),
+      round: 0,
+      totalRounds: cfg.rounds,
+      pair: null,
+      kazab: 0,
+      phase: 'setup',
+      hand: 0,
+      showWord: false,
+      order: [],
+      turn: 0,
+      clues: {},
+      clueText: '',
+      accused: -1,
+      guess: '',
+      guessOk: null,
+      caught: false,
+      lastRound: null
+    };
+  }
+
+  /* ---------------- شاشة الإعداد ---------------- */
+  var CFG = {
+    count: Number(LS.get('count', 4)),
+    rounds: Number(LS.get('rounds', 5)),
+    turn: Number(LS.get('turn', 45)),
+    pack: LS.get('pack', 'sahra')
+  };
+
+  function setupHTML() {
+    var packs = packList();
+    var packChips = packs.map(function (p) {
+      return '<button class="kzp-chip' + (CFG.pack === p.id ? ' on' : '') + '" data-kzp="pack" data-arg="' + esc(p.id) + '">'
+        + esc(p.name) + ' <span style="opacity:.6">' + p.n + '</span></button>';
+    }).join('');
+    var countChips = [3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
+      return '<button class="kzp-chip' + (CFG.count === n ? ' on' : '') + '" data-kzp="count" data-arg="' + n + '">' + n + '</button>';
+    }).join('');
+    var roundChips = [3, 5, 7, 10].map(function (n) {
+      return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + n + ' جولات</button>';
+    }).join('');
+    var turnChips = [30, 45, 60, 0].map(function (n) {
+      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? n + ' ثانية' : 'من غير وقت') + '</button>';
+    }).join('');
+    return ''
+      + '<div class="kzp-h1">🎭 طاولة الأوفلاين</div>'
+      + '<p class="kzp-sub">كل اللاعبين على نفس الموبايل، من غير نت ولا كود. الموبايل بيتسلّم من واحد للتاني، وكل واحد بيشوف كلمته لوحده — كلمة للكل وكلمة لواحد بس.</p>'
+      + '<div class="kzp-card"><div class="kzp-lbl">عدد اللاعبين</div><div class="kzp-chips">' + countChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">الحزمة</div><div class="kzp-chips">' + packChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">عدد الجولات</div><div class="kzp-chips">' + roundChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">وقت التلميح لكل لاعب</div><div class="kzp-chips">' + turnChips + '</div></div>'
+      + '<button class="kzp-btn pri" data-kzp="start">يلا نبدأ</button>'
+      + '<button class="kzp-btn ghost" data-kzp="close">رجوع للعبة</button>'
+      + '<div class="kzp-foot">الطعم الجديد · نسخة ' + VERSION + '</div>';
+  }
+
+  /* ---------------- شاشة تسليم الموبايل ---------------- */
+  function handHTML() {
+    var p = S.players[S.hand];
+    return ''
+      + '<div class="kzp-badge">جولة ' + (S.round + 1) + ' من ' + S.totalRounds + '</div>'
+      + '<div class="kzp-card" style="text-align:center;gap:16px;padding:26px 16px">'
+      + '<div style="font-size:44px">📱</div>'
+      + '<div class="kzp-sub">سلّم الموبايل لـ</div>'
+      + '<div class="kzp-big">' + esc(p.name) + '</div>'
+      + '<div class="kzp-sub">ومتخليش حد تاني يبص على الشاشة</div>'
+      + '</div>'
+      + '<button class="kzp-btn pri" data-kzp="iam">أنا ' + esc(p.name) + '</button>'
+      + '<div class="kzp-sub" style="text-align:center">' + (S.hand + 1) + ' / ' + S.players.length + '</div>';
+  }
+
+  /* ---------------- شاشة الكلمة ---------------- */
+  function wordHTML() {
+    var p = S.players[S.hand];
+    var isKazab = S.hand === S.kazab;
+    var word = isKazab ? S.pair[1] : S.pair[0];
+    var inner = S.showWord
+      ? '<div class="kzp-word">' + esc(word) + '</div>'
+      : '<div class="kzp-hidden" data-kzp="show">اضغط عشان تشوف كلمتك</div>';
+    return ''
+      + '<div class="kzp-badge">' + esc(p.name) + ' · جولة ' + (S.round + 1) + '</div>'
+      + inner
+      + '<p class="kzp-sub">' + (S.showWord
+        ? 'خد بالك من كلمتك كويس، وحدّد تلميح قصير يوصّلها من غير ما تقولها.'
+        : 'الكلمة سرية. متوريهاش لحد.') + '</p>'
+      + '<button class="kzp-btn ' + (S.showWord ? 'pri' : 'ghost') + '" data-kzp="' + (S.showWord ? 'gotit' : 'show') + '">'
+      + (S.showWord ? 'فهمت، خبّيها' : 'وريني الكلمة') + '</button>';
+  }
+
+  /* ---------------- شاشة التلميح ---------------- */
+  function clueListHTML() {
+    var out = '';
+    S.order.forEach(function (pi, i) {
+      var done = S.clues[pi];
+      if (i > S.turn) return;
+      out += '<div class="kzp-row"><span class="n">' + esc(S.players[pi].name) + '</span>'
+        + '<span class="c">' + (done ? esc(done) : '<span style="opacity:.45">…</span>') + '</span></div>';
+    });
+    return out;
+  }
+  function clueHTML() {
+    var pi = S.order[S.turn];
+    var p = S.players[pi];
+    return ''
+      + '<div class="kzp-badge">دور ' + esc(p.name) + ' · ' + (S.turn + 1) + '/' + S.players.length + '</div>'
+      + '<div class="kzp-big" style="text-align:center">قول تلميح واحد عن كلمتك</div>'
+      + (S.cfg.turn ? '<div class="kzp-timer" id="kzp-clock">' + S.cfg.turn + '</div><div class="kzp-bar"><i id="kzp-bar"></i></div>' : '')
+      + '<input class="kzp-in" id="kzp-in" maxlength="60" placeholder="اكتب التلميح هنا…" autocomplete="off">'
+      + '<button class="kzp-btn pri" data-kzp="clue">قول التلميح</button>'
+      + '<button class="kzp-btn ghost" data-kzp="skip">مش عارف — عدّي</button>'
+      + (S.turn > 0 ? '<div class="kzp-list">' + clueListHTML() + '</div>' : '');
+  }
+
+  /* ---------------- شاشة التصويت ---------------- */
+  function voteHTML() {
+    var grid = S.players.map(function (p, i) {
+      return '<button class="kzp-pick' + (S.accused === i ? ' on' : '') + '" data-kzp="accuse" data-arg="' + i + '">'
+        + esc(p.name) + '</button>';
+    }).join('');
+    return ''
+      + '<div class="kzp-badge">التصويت · جولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-big" style="text-align:center">مين الكذاب في رأيكم؟</div>'
+      + '<div class="kzp-list">' + clueListHTML() + '</div>'
+      + '<div class="kzp-lbl">اضغطوا على اللي شاكين فيه</div>'
+      + '<div class="kzp-grid">' + grid + '</div>'
+      + '<button class="kzp-btn pri" data-kzp="vote" ' + (S.accused < 0 ? 'style="opacity:.4"' : '') + '>اتأكدنا</button>';
+  }
+
+  /* ---------------- شاشة تخمين الكذاب ---------------- */
+  function guessHTML() {
+    var p = S.players[S.kazab];
+    return ''
+      + '<div class="kzp-badge">فرصة أخيرة للكذاب</div>'
+      + '<div class="kzp-big" style="text-align:center">' + esc(p.name) + '، خمّن الكلمة الصح</div>'
+      + '<p class="kzp-sub" style="text-align:center">لو عرفت الكلمة الحقيقية هتاخد نقط زيادة.</p>'
+      + '<input class="kzp-in" id="kzp-in" maxlength="40" placeholder="الكلمة اللي تفتكرها…" autocomplete="off">'
+      + '<button class="kzp-btn pri" data-kzp="guess">خلاص، خمّنت</button>'
+      + '<button class="kzp-btn ghost" data-kzp="guess-skip">عدّي</button>';
+  }
+
+  /* ---------------- شاشة الكشف ---------------- */
+  function revealHTML() {
+    var kz = S.players[S.kazab];
+    var acc = S.accused >= 0 ? S.players[S.accused] : null;
+    var caught = S.caught;
+    var lines = [];
+    if (caught) lines.push('الكذاب اتكشف! ' + esc(kz.name) + ' هو اللي كان معاه كلمة تانية.');
+    else lines.push('الكذاب عاش! ' + esc(kz.name) + ' ضحك عليكم' + (acc ? ' واتهمتوا ' + esc(acc.name) + ' غلط' : '') + '.');
+    if (S.guessOk === true) lines.push('وعرف الكلمة الصح كمان: ' + esc(S.pair[0]) + ' 🎯');
+    if (S.guessOk === false) lines.push('وغلط في التخمين: قال «' + esc(S.guess) + '».');
+    var scoreRows = S.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p, i) {
+      return '<div class="kzp-row"><span class="n">' + esc(p.name) + '</span><span class="c" style="text-align:left">'
+        + p.score + ' نقطة</span></div>';
+    }).join('');
+    return ''
+      + '<div class="kzp-badge">النتيجة · جولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-card" style="gap:10px">'
+      + '<div class="kzp-lbl">الكلمة اللي كان معاها الكل</div><div class="kzp-word" style="font-size:26px;padding:14px">' + esc(S.pair[0]) + '</div>'
+      + '<div class="kzp-lbl">كلمة الكذاب</div><div class="kzp-word" style="font-size:26px;padding:14px;color:#FF9A6B">' + esc(S.pair[1]) + '</div>'
+      + '</div>'
+      + '<div class="kzp-card">' + lines.map(function (l) { return '<div class="kzp-sub" style="font-size:15px;color:#E8DFD2">' + l + '</div>'; }).join('') + '</div>'
+      + '<div class="kzp-list">' + scoreRows + '</div>'
+      + '<button class="kzp-btn pri" data-kzp="next">' + (S.round + 1 >= S.totalRounds ? 'شوف الفايز' : 'الجولة الجاية') + '</button>';
+  }
+
+  /* ---------------- الشاشة النهائية ---------------- */
+  function finalHTML() {
+    var rank = S.players.slice().sort(function (a, b) { return b.score - a.score; });
+    var rows = rank.map(function (p, i) {
+      return '<div class="kzp-row"><span class="kzp-medal rank-' + (i + 1) + '">' + (i + 1) + '</span>'
+        + '<span class="n" style="flex:1">' + esc(p.name) + '</span>'
+        + '<span class="c" style="text-align:left">' + p.score + ' نقطة</span></div>';
+    }).join('');
+    var best = rank[0];
+    return ''
+      + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
+      + '<div class="kzp-h1">🏆 خلصنا السهرة</div>'
+      + '<p class="kzp-sub">أحلى كذاب فيكم: <b>' + esc(best.name) + '</b> بـ' + best.score + ' نقطة.</p>'
+      + '<div class="kzp-list">' + rows + '</div>'
+      + '<button class="kzp-btn pri" data-kzp="again">العبوا تاني</button>'
+      + '<button class="kzp-btn ghost" data-kzp="share">شارك اللعبة مع أصحابك</button>'
+      + '<button class="kzp-btn ghost" data-kzp="close">رجوع للعبة</button>';
+  }
+
+  /* ---------------- المنطق ---------------- */
+  var tH = null, tLeft = 0, lastTick = -1;
+
+  function stopTimer() { if (tH) { clearInterval(tH); tH = null; } }
+  function startTimer() {
+    stopTimer();
+    lastTick = -1;
+    if (!S.cfg.turn) return;
+    tLeft = S.cfg.turn;
+    tH = setInterval(function () {
+      tLeft -= 0.1;
+      var bar = document.getElementById('kzp-bar');
+      var clock = document.getElementById('kzp-clock');
+      if (bar) bar.style.width = Math.max(0, (tLeft / S.cfg.turn) * 100) + '%';
+      if (clock) clock.textContent = String(Math.ceil(Math.max(0, tLeft)));
+      var whole = Math.ceil(tLeft);
+      if (whole !== lastTick) {
+        lastTick = whole;
+        if (whole <= 5 && whole > 0) SND.tick();
+      }
+      if (tLeft <= 0) {
+        stopTimer();
+        SND.alarm();
+        buzz(220);
+        submitClue('مش عارف');
+      }
+    }, 100);
+  }
+
+  function startRound() {
+    var pk = pickPack(S.cfg.pack);
+    var pairs = (pk && pk.pairs) || [['فول', 'طعمية']];
+    var pr = pairs[rnd(pairs.length)];
+    S.pair = [String(pr[0] || 'كلمة'), String(pr[1] || 'كلمة تانية')];
+    if (rnd(2)) S.pair = [S.pair[1], S.pair[0]];
+    S.kazab = rnd(S.players.length);
+    S.order = S.players.map(function (_, i) { return i; });
+    for (var i = S.order.length - 1; i > 0; i--) {
+      var j = rnd(i + 1), t = S.order[i];
+      S.order[i] = S.order[j]; S.order[j] = t;
+    }
+    S.clues = {};
+    S.turn = 0;
+    S.hand = 0;
+    S.showWord = false;
+    S.accused = -1;
+    S.guess = '';
+    S.guessOk = null;
+    S.caught = false;
+    S.phase = 'hand';
+    stopTimer();
+    SND.whoosh();
+    draw();
+  }
+
+  function submitClue(txt) {
+    if (S.phase !== 'clue') return;
+    var pi = S.order[S.turn];
+    var t = String(txt || '').replace(/\s+/g, ' ').trim().slice(0, 60);
+    S.clues[pi] = t || 'مش عارف';
+    S.turn++;
+    stopTimer();
+    SND.soft();
+    if (S.turn >= S.order.length) { S.phase = 'vote'; draw(); }
+    else { S.phase = 'clue'; draw(); startTimer(); }
+  }
+
+  function finishVote() {
+    if (S.accused < 0) return;
+    S.caught = (S.accused === S.kazab);
+    stopTimer();
+    if (S.caught) {
+      S.players.forEach(function (p, i) { if (i !== S.kazab) p.score += 1; });
+      S.guessOk = null;
+      S.phase = 'reveal';
+      SND.reveal();
+      buzz(120);
+      draw();
+    } else {
+      S.phase = 'guess';
+      SND.bad();
+      draw();
+    }
+  }
+
+  function finishGuess(text) {
+    var g = String(text || '').replace(/\s+/g, ' ').trim();
+    S.guess = g;
+    var real = S.pair[0];
+    var norm = function (s) {
+      return String(s || '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, '');
+    };
+    S.guessOk = !!g && norm(g) === norm(real);
+    S.players[S.kazab].score += 2 + (S.guessOk ? 2 : 0);
+    S.phase = 'reveal';
+    if (S.guessOk) { SND.win(); buzz(180); } else { SND.bad(); }
+    draw();
+  }
+
+  function nextRound() {
+    if (S.round + 1 >= S.totalRounds) {
+      S.phase = 'final';
+      stopTimer();
+      SND.win();
+      buzz(260);
+      draw();
+      return;
+    }
+    S.round++;
+    startRound();
+  }
+
+  /* ---------------- الرسم والأحداث ---------------- */
+  function bodyHTML() {
+    switch (S.phase) {
+      case 'hand': return handHTML();
+      case 'word': return wordHTML();
+      case 'clue': return clueHTML();
+      case 'vote': return voteHTML();
+      case 'guess': return guessHTML();
+      case 'reveal': return revealHTML();
+      case 'final': return finalHTML();
+      default: return setupHTML();
+    }
+  }
+
+  function confetti() {
+    var host = document.getElementById('kzp-conf');
+    if (!host) return;
+    var colors = ['#F0A21B', '#FF7A6B', '#5FD07A', '#6BB9FF', '#F5EFE6'];
+    for (var i = 0; i < 44; i++) {
+      var d = document.createElement('i');
+      d.className = 'kzp-conf';
+      d.style.left = (Math.random() * 100) + '%';
+      d.style.top = '-20px';
+      d.style.background = colors[i % colors.length];
+      d.style.animationDelay = (Math.random() * 0.9).toFixed(2) + 's';
+      host.appendChild(d);
+    }
+  }
+
+  function draw() {
+    if (!ov) return;
+    ov.innerHTML = '<div class="kzp-wrap">' + bodyHTML() + '</div>';
+    if (S.phase === 'final') confetti();
+    try { ov.scrollTop = 0; } catch (e) {}
+    var inp = document.getElementById('kzp-in');
+    if (inp && S.phase === 'clue') { try { inp.focus(); } catch (e) {} }
+  }
+
+  function act(name, arg) {
+    switch (name) {
+      case 'pack': CFG.pack = arg; LS.set('pack', arg); SND.tap(); draw(); break;
+      case 'count': CFG.count = Number(arg); LS.set('count', arg); SND.tap(); draw(); break;
+      case 'rounds': CFG.rounds = Number(arg); LS.set('rounds', arg); SND.tap(); draw(); break;
+      case 'turn': CFG.turn = Number(arg); LS.set('turn', arg); SND.tap(); draw(); break;
+      case 'start':
+        S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+        SND.whoosh();
+        startRound();
+        break;
+      case 'iam': S.phase = 'word'; S.showWord = false; SND.soft(); draw(); break;
+      case 'show': S.showWord = true; SND.pop(); buzz(30); draw(); break;
+      case 'gotit':
+        S.showWord = false;
+        S.hand++;
+        SND.soft();
+        if (S.hand >= S.players.length) { S.phase = 'clue'; S.turn = 0; draw(); startTimer(); }
+        else { S.phase = 'hand'; draw(); }
+        break;
+      case 'clue': {
+        var el = document.getElementById('kzp-in');
+        submitClue(el ? el.value : '');
+        break;
+      }
+      case 'skip': submitClue('مش عارف'); break;
+      case 'accuse': S.accused = Number(arg); SND.tap(); draw(); break;
+      case 'vote': finishVote(); break;
+      case 'guess': {
+        var g = document.getElementById('kzp-in');
+        finishGuess(g ? g.value : '');
+        break;
+      }
+      case 'guess-skip': finishGuess(''); break;
+      case 'next': SND.tap(); nextRound(); break;
+      case 'again':
+        S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+        SND.whoosh();
+        startRound();
+        break;
+      case 'share': shareGame(); break;
+      case 'close': close(); break;
+    }
+  }
+
+  function onClick(e) {
+    var el = e.target;
+    var guard = 0;
+    while (el && el !== ov && guard++ < 8) {
+      if (el.getAttribute && el.getAttribute('data-kzp')) {
+        act(el.getAttribute('data-kzp'), el.getAttribute('data-arg'));
+        return;
+      }
+      el = el.parentNode;
+    }
+  }
+  function onKey(e) {
+    if (e.key !== 'Enter' && e.keyCode !== 13) return;
+    if (S.phase === 'clue') act('clue');
+    else if (S.phase === 'guess') act('guess');
+  }
+
+  function shareGame() {
+    var txt = 'من الكذاب؟ — لعبة السهرة: كلمة للكل وكلمة لواحد بس 🎭\nhttps://kazzab.i1dev.workers.dev';
+    SND.pop();
+    try {
+      if (window.KZApp && window.KZApp.share) { window.KZApp.share(txt); return; }
+      if (navigator.share) { navigator.share({ title: 'من الكذاب؟', text: txt }).catch(function () {}); return; }
+      if (navigator.clipboard) navigator.clipboard.writeText(txt);
+    } catch (e) {}
+  }
+
+  function open() {
+    injectCSS();
+    if (!ov) {
+      ov = document.createElement('div');
+      ov.className = 'kzp-ov';
+      ov.setAttribute('dir', 'rtl');
+      ov.addEventListener('click', onClick);
+      ov.addEventListener('keydown', onKey);
+    }
+    ov.style.display = 'block';
+    document.body.appendChild(ov);
+    try { document.body.style.overflow = 'hidden'; } catch (e) {}
+    if (!S) S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+    if (S.phase === 'setup') S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+    draw();
+    actx();
+  }
+
+  function close() {
+    stopTimer();
+    if (ov) { try { ov.parentNode.removeChild(ov); } catch (e) {} }
+    ov = null;
+    try { document.body.style.overflow = ''; } catch (e) {}
+  }
+
+  function onBack() {
+    if (!ov) return false;
+    if (S && S.phase !== 'setup' && S.phase !== 'final') {
+      stopTimer();
+      S.phase = 'setup';
+      draw();
+      return true;
+    }
+    close();
+    return true;
+  }
+
+  /* ---------------- زر الدخول في الصفحة الرئيسية ---------------- */
+  function injectEntry() {
+    try {
+      if (document.getElementById('kzp-entry')) return;
+      var hero = document.querySelector('.hero');
+      if (!hero || !hero.parentNode) return;
+      var btn = document.createElement('div');
+      btn.id = 'kzp-entry';
+      btn.className = 'kzp-entry';
+      btn.innerHTML = '<span class="ic">🎭</span><span><b>طاولة أوفلاين — نفس الموبايل</b>'
+        + '<span>٣ لـ ١٠ لاعبين على جهاز واحد، من غير نت</span></span>';
+      btn.addEventListener('click', function (ev) {
+        if (ev && ev.preventDefault) ev.preventDefault();
+        open();
+      });
+      hero.parentNode.insertBefore(btn, hero.nextSibling);
+    } catch (e) {}
+  }
+
+  function goOnline() {
+    SND.tap();
+    try {
+      if (window.KZApp && window.KZApp.openOnline) { window.KZApp.openOnline(); return; }
+    } catch (e) {}
+    try { window.open('https://kazzab.i1dev.workers.dev/', '_blank'); } catch (e) {}
+  }
+
+  /* الغرف والأونلاين محتاجين سيرفر — في التطبيق بنحوّلهم للنسخة الأونلاين في المتصفح */
+  function interceptOnlineButtons() {
+    document.addEventListener('click', function (e) {
+      var el = e.target, guard = 0;
+      while (el && el !== document.body && guard++ < 8) {
+        var a = el.getAttribute && el.getAttribute('data-act');
+        if (a === 'create' || a === 'guest' || a === 'board' || a === 'join' || a === 'gift') {
+          if (e.preventDefault) e.preventDefault();
+          if (e.stopPropagation) e.stopPropagation();
+          goOnline();
+          return;
+        }
+        el = el.parentNode;
+      }
+    }, true);
+  }
+
+  function init() {
+    registerPack();
+    injectCSS();
+    injectEntry();
+    interceptOnlineButtons();
+    try {
+      var mo = new MutationObserver(function () { injectEntry(); });
+      mo.observe(document.body, { childList: true, subtree: true });
+    } catch (e) {
+      setInterval(injectEntry, 1200);
+    }
+  }
+
+  window.KZP = { open: open, close: close, onBack: onBack, version: VERSION, pack: EGY };
+
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
