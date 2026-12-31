@@ -200,6 +200,9 @@
     });
   }
   function rnd(n) { return Math.floor(Math.random() * n); }
+  function arNum(n) {
+    return String(n == null ? '' : n).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+d); });
+  }
   function pickPack(id) {
     var p = (window.PACKS || {})[id];
     if (p && p.pairs && p.pairs.length) return p;
@@ -271,16 +274,16 @@
     var packs = packList();
     var packChips = packs.map(function (p) {
       return '<button class="kzp-chip' + (CFG.pack === p.id ? ' on' : '') + '" data-kzp="pack" data-arg="' + esc(p.id) + '">'
-        + esc(p.name) + ' <span style="opacity:.6">' + p.n + '</span></button>';
+        + esc(p.name) + ' <span style="opacity:.6">' + arNum(p.n) + '</span></button>';
     }).join('');
     var countChips = [3, 4, 5, 6, 7, 8, 9, 10].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.count === n ? ' on' : '') + '" data-kzp="count" data-arg="' + n + '">' + n + '</button>';
+      return '<button class="kzp-chip' + (CFG.count === n ? ' on' : '') + '" data-kzp="count" data-arg="' + n + '">' + arNum(n) + '</button>';
     }).join('');
     var roundChips = [3, 5, 7, 10].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + n + ' جولات</button>';
+      return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + arNum(n) + ' جولات</button>';
     }).join('');
     var turnChips = [30, 45, 60, 0].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? n + ' ثانية' : 'بدون مؤقّت') + '</button>';
+      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? arNum(n) + ' ثانية' : 'بدون مؤقّت') + '</button>';
     }).join('');
     return ''
       + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> لعب محلي — جهاز واحد</div>'
@@ -299,7 +302,7 @@
   function handHTML() {
     var p = S.players[S.hand];
     return ''
-      + '<div class="kzp-badge">الجولة ' + (S.round + 1) + ' من ' + S.totalRounds + '</div>'
+      + '<div class="kzp-badge">الجولة ' + arNum(S.round + 1) + ' من ' + arNum(S.totalRounds) + '</div>'
       + '<div class="kzp-card" style="text-align:center;gap:16px;padding:26px 16px">'
       + '<div style="font-size:44px">📱</div>'
       + '<div class="kzp-sub">سلّم الجهاز إلى</div>'
@@ -307,7 +310,7 @@
       + '<div class="kzp-sub">تأكد أن لا أحد يرى الشاشة</div>'
       + '</div>'
       + '<button class="kzp-btn pri" data-kzp="iam">أنا ' + esc(p.name) + '</button>'
-      + '<div class="kzp-sub" style="text-align:center">' + (S.hand + 1) + ' / ' + S.players.length + '</div>';
+      + '<div class="kzp-sub" style="text-align:center">' + arNum(S.hand + 1) + ' / ' + arNum(S.players.length) + '</div>';
   }
 
   /* ---------------- شاشة الكلمة ---------------- */
@@ -319,7 +322,7 @@
       ? '<div class="kzp-word">' + esc(word) + '</div>'
       : '<div class="kzp-hidden" data-kzp="show">اضغط لعرض كلمتك</div>';
     return ''
-      + '<div class="kzp-badge">' + esc(p.name) + ' · الجولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-badge">' + esc(p.name) + ' · الجولة ' + arNum(S.round + 1) + '</div>'
       + inner
       + '<p class="kzp-sub">' + (S.showWord
         ? 'احفظ كلمتك جيدًا، وقدّم تلميحًا قصيرًا يصفها دون ذكرها.'
@@ -343,9 +346,9 @@
     var pi = S.order[S.turn];
     var p = S.players[pi];
     return ''
-      + '<div class="kzp-badge">دور ' + esc(p.name) + ' · ' + (S.turn + 1) + '/' + S.players.length + '</div>'
+      + '<div class="kzp-badge">دور ' + esc(p.name) + ' · ' + arNum(S.turn + 1) + '/' + arNum(S.players.length) + '</div>'
       + '<div class="kzp-big" style="text-align:center">قدّم تلميحًا واحدًا عن كلمتك</div>'
-      + (S.cfg.turn ? '<div class="kzp-timer" id="kzp-clock">' + S.cfg.turn + '</div><div class="kzp-bar"><i id="kzp-bar"></i></div>' : '')
+      + (S.cfg.turn ? '<div class="kzp-timer" id="kzp-clock">' + arNum(S.cfg.turn) + '</div><div class="kzp-bar"><i id="kzp-bar"></i></div>' : '')
       + '<input class="kzp-in" id="kzp-in" maxlength="60" placeholder="أدخل التلميح…" autocomplete="off">'
       + '<button class="kzp-btn pri" data-kzp="clue">تأكيد التلميح</button>'
       + '<button class="kzp-btn ghost" data-kzp="skip">تخطّي الدور</button>'
@@ -359,7 +362,7 @@
         + esc(p.name) + '</button>';
     }).join('');
     return ''
-      + '<div class="kzp-badge">التصويت · الجولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-badge">التصويت · الجولة ' + arNum(S.round + 1) + '</div>'
       + '<div class="kzp-big" style="text-align:center">من هو الكاذب؟</div>'
       + '<div class="kzp-list">' + clueListHTML() + '</div>'
       + '<div class="kzp-lbl">اختر اللاعب المشتبه به</div>'
@@ -391,10 +394,10 @@
     if (S.guessOk === false) lines.push('وأخطأ في التخمين: «' + esc(S.guess) + '».');
     var scoreRows = S.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p, i) {
       return '<div class="kzp-row"><span class="n">' + esc(p.name) + '</span><span class="c" style="text-align:left">'
-        + p.score + ' نقطة</span></div>';
+        + arNum(p.score) + ' نقطة</span></div>';
     }).join('');
     return ''
-      + '<div class="kzp-badge">النتيجة · الجولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-badge">النتيجة · الجولة ' + arNum(S.round + 1) + '</div>'
       + '<div class="kzp-card" style="gap:10px">'
       + '<div class="kzp-lbl">الكلمة الأساسية</div><div class="kzp-word" style="font-size:26px;padding:14px">' + esc(S.pair[0]) + '</div>'
       + '<div class="kzp-lbl">كلمة الكاذب</div><div class="kzp-word" style="font-size:26px;padding:14px;color:#FF9A6B">' + esc(S.pair[1]) + '</div>'
@@ -410,13 +413,13 @@
     var rows = rank.map(function (p, i) {
       return '<div class="kzp-row"><span class="kzp-medal rank-' + (i + 1) + '">' + (i + 1) + '</span>'
         + '<span class="n" style="flex:1">' + esc(p.name) + '</span>'
-        + '<span class="c" style="text-align:left">' + p.score + ' نقطة</span></div>';
+        + '<span class="c" style="text-align:left">' + arNum(p.score) + ' نقطة</span></div>';
     }).join('');
     var best = rank[0];
     return ''
       + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
       + '<div class="kzp-h1">🏆 انتهت الجلسة</div>'
-      + '<p class="kzp-sub">أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + best.score + ' نقاط.</p>'
+      + '<p class="kzp-sub">أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + arNum(best.score) + ' نقاط.</p>'
       + '<div class="kzp-list">' + rows + '</div>'
       + '<button class="kzp-btn pri" data-kzp="again">جلسة جديدة</button>'
       + '<button class="kzp-btn ghost" data-kzp="share">مشاركة اللعبة</button>'
@@ -437,7 +440,7 @@
       var bar = document.getElementById('kzp-bar');
       var clock = document.getElementById('kzp-clock');
       if (bar) bar.style.width = Math.max(0, (tLeft / S.cfg.turn) * 100) + '%';
-      if (clock) clock.textContent = String(Math.ceil(Math.max(0, tLeft)));
+      if (clock) clock.textContent = arNum(Math.ceil(Math.max(0, tLeft)));
       var whole = Math.ceil(tLeft);
       if (whole !== lastTick) {
         lastTick = whole;
@@ -863,7 +866,7 @@
   }
 
   window.KZP = {
-    open: open, close: close, onBack: onBack, version: VERSION, pack: EGY,
+    open: open, arNum: arNum, close: close, onBack: onBack, version: VERSION, pack: EGY,
     snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack,
     onAppPause: function () { if (musicEl) { try { musicEl.pause(); } catch (e) {} } },
     onAppResume: function () { if (!musicMuted) tryPlayMusic(); },

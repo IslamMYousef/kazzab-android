@@ -11,6 +11,7 @@
   var FACE = K.face || '';
   var esc = K.esc || function (s) { return String(s == null ? '' : s); };
   var rnd = function (n) { return Math.floor(Math.random() * n); };
+  var arNum = K.arNum || function (x) { return String(x); };
   var hasBt = function () { return !!(window.KZBT && window.KZBT.available && window.KZBT.available()); };
 
   var G = {
@@ -216,7 +217,7 @@
   function playersList(players, extra) {
     return '<div class="kzp-list">' + players.map(function (p) {
       return '<div class="kzp-row"><span class="n">' + esc(p.name) + '</span><span class="c" style="text-align:left">'
-        + (extra ? extra(p) : (p.score + ' نقطة')) + '</span></div>';
+        + (extra ? extra(p) : (arNum(p.score) + ' نقطة')) + '</span></div>';
     }).join('') + '</div>';
   }
 
@@ -249,7 +250,7 @@
     }
     if (G.screen === 'lobby' && st) {
       return '<div class="kzp-badge">لعب محلي — بلوتوث</div>'
-        + '<div class="kzp-h1">اللاعبون (' + st.players.length + ')</div>'
+        + '<div class="kzp-h1">اللاعبون (' + arNum(st.players.length) + ')</div>'
         + playersList(st.players, function () { return 'متصل'; })
         + (st.players.length < 2
           ? '<p class="kzp-sub">يلزم لاعب إضافي واحد على الأقل للبدء.</p>'
@@ -269,7 +270,7 @@
     }
     if (G.screen === 'clue' || G.screen === 'vote' || G.screen === 'reveal' || G.screen === 'final') {
       var meCur = st.curId === (G.role === 'host' ? 'host' : st.myId);
-      var head = '<div class="kzp-badge">الجولة ' + st.round + ' من ' + st.rounds + '</div>';
+      var head = '<div class="kzp-badge">الجولة ' + arNum(st.round) + ' من ' + arNum(st.rounds) + '</div>';
       if (G.screen === 'clue') {
         return head
           + '<div class="kzp-big" style="text-align:center">' + (meCur ? 'دورك — أدخل تلميحًا' : 'دور ' + esc(nameOf(st, st.curId))) + '</div>'
