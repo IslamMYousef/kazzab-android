@@ -9,7 +9,8 @@
   'use strict';
   if (window.KZP) return;
 
-  var VERSION = '1.0.0';
+  var VERSION = '1.0.1';
+  var FACE_URI = '__FACE_URI__';
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('kzp_' + k); return v == null ? d : v; } catch (e) { return d; } },
     set: function (k, v) { try { localStorage.setItem('kzp_' + k, String(v)); } catch (e) {} }
@@ -172,7 +173,10 @@
     + '.kzp-medal.rank-1{background:#F0A21B;color:#171310}'
     + '.kzp-medal.rank-2{background:#8E8A83;color:#14110E}'
     + '.kzp-medal.rank-3{background:#A9683A;color:#14110E}'
-    + '.kzp-foot{font-size:11px;color:#6E645A;text-align:center;padding-top:6px}';
+    + '.kzp-foot{font-size:11px;color:#6E645A;text-align:center;padding-top:6px}'
+    + '.kzp-emoji-face{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;'
+    + 'vertical-align:-0.22em;object-fit:cover;box-shadow:0 0 0 1.5px #F0A21B;margin:0 2px}'
+    + '.kzp-facebtn{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #F0A21B}';
 
   function injectCSS() {
     if (document.getElementById('kzp-css')) return;
@@ -275,7 +279,7 @@
       return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? n + ' ثانية' : 'من غير وقت') + '</button>';
     }).join('');
     return ''
-      + '<div class="kzp-h1">🎭 طاولة الأوفلاين</div>'
+      + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> طاولة الأوفلاين</div>'
       + '<p class="kzp-sub">كل اللاعبين على نفس الموبايل، من غير نت ولا كود. الموبايل بيتسلّم من واحد للتاني، وكل واحد بيشوف كلمته لوحده — كلمة للكل وكلمة لواحد بس.</p>'
       + '<div class="kzp-card"><div class="kzp-lbl">عدد اللاعبين</div><div class="kzp-chips">' + countChips + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">الحزمة</div><div class="kzp-chips">' + packChips + '</div></div>'
@@ -682,7 +686,8 @@
       var btn = document.createElement('div');
       btn.id = 'kzp-entry';
       btn.className = 'kzp-entry';
-      btn.innerHTML = '<span class="ic">🎭</span><span><b>طاولة أوفلاين — نفس الموبايل</b>'
+      btn.innerHTML = '<img class="ic kzp-facebtn" src="' + FACE_URI + '" alt="">'
+        + '<span><b>طاولة أوفلاين — نفس الموبايل</b>'
         + '<span>٣ لـ ١٠ لاعبين على جهاز واحد، من غير نت</span></span>';
       btn.addEventListener('click', function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
@@ -717,16 +722,67 @@
     }, true);
   }
 
+
+  /* ---------------- تبديل إيموجي الوش بصورة الشخص المقنّع ---------------- */
+  var FACE_EMOJI = ['\uD83D\uDD75\uFE0F', '\uD83D\uDD75', '\uD83C\uDFAD', '\uD83E\uDD21', '\uD83D\uDE08'];
+  var swapBusy = false;
+
+  function swapFaces(root) {
+    if (!root || !document.createTreeWalker) return;
+    var walker = document.createTreeWalker(root, 4 /* SHOW_TEXT */, null, false);
+    var nodes = [], n;
+    while ((n = walker.nextNode())) {
+      var v = n.nodeValue || '';
+      for (var i = 0; i < FACE_EMOJI.length; i++) {
+        if (v.indexOf(FACE_EMOJI[i]) >= 0) { nodes.push(n); break; }
+      }
+    }
+    for (var k = 0; k < nodes.length; k++) {
+      var node = nodes[k];
+      var text = node.nodeValue || '';
+      var parent = node.parentNode;
+      if (!parent) continue;
+      var frag = document.createDocumentFragment();
+      var rest = text, guard = 0;
+      while (rest && guard++ < 20) {
+        var best = -1, bestLen = 0;
+        for (var j = 0; j < FACE_EMOJI.length; j++) {
+          var pos = rest.indexOf(FACE_EMOJI[j]);
+          if (pos >= 0 && (best < 0 || pos < best)) { best = pos; bestLen = FACE_EMOJI[j].length; }
+        }
+        if (best < 0) { frag.appendChild(document.createTextNode(rest)); break; }
+        if (best > 0) frag.appendChild(document.createTextNode(rest.slice(0, best)));
+        var img = document.createElement('img');
+        img.className = 'kzp-emoji-face';
+        img.src = FACE_URI;
+        img.alt = '';
+        frag.appendChild(img);
+        rest = rest.slice(best + bestLen);
+      }
+      parent.replaceChild(frag, node);
+    }
+  }
+
+  function scheduleSwap() {
+    if (swapBusy) return;
+    swapBusy = true;
+    setTimeout(function () {
+      swapBusy = false;
+      try { swapFaces(document.getElementById('app') || document.body); } catch (e) {}
+    }, 60);
+  }
+
   function init() {
     registerPack();
     injectCSS();
     injectEntry();
     interceptOnlineButtons();
+    scheduleSwap();
     try {
-      var mo = new MutationObserver(function () { injectEntry(); });
+      var mo = new MutationObserver(function () { injectEntry(); scheduleSwap(); });
       mo.observe(document.body, { childList: true, subtree: true });
     } catch (e) {
-      setInterval(injectEntry, 1200);
+      setInterval(function () { injectEntry(); scheduleSwap(); }, 1200);
     }
   }
 
