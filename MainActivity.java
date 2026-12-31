@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private static final String ONLINE_URL = "https://kazzab.i1dev.workers.dev/";
 
     private static final int REQ_BT = 4242;
+    private static final int REQ_NOTIF = 4343;
 
     private WebView web;
     private Map<String, String> mime;
@@ -99,8 +100,10 @@ public class MainActivity extends Activity {
             s.setMixedContentMode(WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE);
         }
 
+        try { Notifier.schedule(this); } catch (Exception e) { }
         web.addJavascriptInterface(new Bridge(), "KZApp");
         web.addJavascriptInterface(new BtBridge(), "KZBT");
+        web.addJavascriptInterface(new NotifBridge(), "KZNOTIF");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -238,9 +241,39 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int code, String[] perms, int[] granted) {
         super.onRequestPermissionsResult(code, perms, granted);
+        if (code == REQ_NOTIF) return;
         if (code != REQ_BT) return;
         boolean ok = BtLink.hasPermissions(this);
         jsRaw("KZBTJS && KZBTJS.onPerms(" + (ok ? "true" : "false") + ")");
+    }
+
+    public class NotifBridge {
+
+        @JavascriptInterface
+        public String state() {
+            return Notifier.stateJson(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void set(final boolean on, final int h, final int m) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        if (on && Build.VERSION.SDK_INT >= 33
+                                && checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                                   != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                            requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, REQ_NOTIF);
+                        }
+                        Notifier.set(MainActivity.this, on, h, m);
+                    } catch (Exception e) { }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void played() {
+            try { Notifier.markPlayed(MainActivity.this); } catch (Exception e) { }
+        }
     }
 
     public class BtBridge {

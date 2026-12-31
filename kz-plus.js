@@ -9,7 +9,7 @@
   'use strict';
   if (window.KZP) return;
 
-  var VERSION = '1.2.4';
+  var VERSION = '1.2.5';
   var FACE_URI = '__FACE_URI__';
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('kzp_' + k); return v == null ? d : v; } catch (e) { return d; } },
@@ -857,6 +857,7 @@
         var award = (S.cfg.daily && S.caught) ? Math.max(0, S.players.length - 1) : 0;
         S.dailyAward = award;
         S.newBadges = stAfterSession(S.totalRounds, !!S.cfg.daily, !!S.caught, award);
+        try { if (window.KZNOTIF && window.KZNOTIF.played) window.KZNOTIF.played(); } catch (e5) {}
       } catch (e) {}
       try { announceBadges(S.newBadges); } catch (e) {}
       stopTimer();
@@ -1002,6 +1003,42 @@
 
 
   /* ---------------- الإعدادات ---------------- */
+  function notifState() {
+    try {
+      if (window.KZNOTIF && window.KZNOTIF.state) {
+        var raw = window.KZNOTIF.state();
+        if (raw) { var o = JSON.parse(raw); if (o && o.available) return o; }
+      }
+    } catch (e) {}
+    return null;
+  }
+  function notifBlockHTML() {
+    var ns = notifState();
+    if (!ns) {
+      return '<div class="kzp-card"><div class="kzp-lbl">' + T('الإشعارات', 'Notifications', 'Mga abiso') + '</div>'
+        + '<p class="kzp-sub">' + T('الإشعارات متاحة داخل تطبيق أندرويد فقط.', 'Notifications are available in the Android app only.', 'Available lang ito sa Android app.') + '</p></div>';
+    }
+    var hours = [], h;
+    for (h = 9; h <= 22; h++) hours.push(h);
+    var hChips = hours.map(function (x) {
+      return '<button class="kzp-chip' + (ns.hour === x ? ' on' : '') + '" style="min-width:0;flex:0 0 auto;padding:8px 9px;font-size:14px" data-kzpn="h" data-arg="' + x + '">' + arNum(x) + '</button>';
+    }).join('');
+    var mChips = [0, 30].map(function (x) {
+      return '<button class="kzp-chip' + (ns.minute === x ? ' on' : '') + '" style="min-width:0;flex:0 0 auto;padding:9px 16px" data-kzpn="m" data-arg="' + x + '">' + (x === 0 ? '٠٠' : arNum(x)) + '</button>';
+    }).join('');
+    return '<div class="kzp-card">'
+      + '<div class="kzp-lbl">' + T('الإشعارات', 'Notifications', 'Mga abiso') + '</div>'
+      + '<button class="kzp-chip' + (ns.on ? ' on' : '') + '" data-kzpn="toggle" style="width:100%;justify-content:center">'
+      + (ns.on ? T('مفعّلة — اضغط للإيقاف', 'On — tap to turn off', 'Bukas — pindutin para patayin')
+               : T('موقوفة — اضغط للتشغيل', 'Off — tap to turn on', 'Sarado — pindutin para buksan')) + '</button>'
+      + '<div class="kzp-lbl" style="margin-top:14px">' + T('وقت التذكير — الساعة', 'Reminder time — hour', 'Oras — oras') + '</div>'
+      + '<div class="kzp-chips" style="gap:6px">' + hChips + '</div>'
+      + '<div class="kzp-lbl" style="margin-top:12px">' + T('الدقيقة', 'Minute', 'Minuto') + '</div>'
+      + '<div class="kzp-chips" style="gap:8px">' + mChips + '</div>'
+      + '<p class="kzp-sub">' + T('إشعار واحد في اليوم بالكثير، ولا يوجد إشعار بين ١١ مساءً و٩ صباحًا.', 'At most one notification a day, and none between 11 PM and 9 AM.', 'Isang abiso kada araw, at wala mula 11 PM hanggang 9 AM.') + '</p>'
+      + '</div>';
+  }
+
   function settingsOverlay() {
     var cur = (window.KZLANG && window.KZLANG.cur) ? window.KZLANG.cur() : 'ar';
     var opts = [['ar', 'عربي'], ['en', 'English'], ['ph', 'Filipino']];
@@ -1016,11 +1053,24 @@
       + '<div class="kzp-h1">' + T('الإعدادات', 'Settings', 'Mga setting') + '</div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('اللغة', 'Language', 'Wika') + '</div>'
       + '<div class="kzp-chips">' + chips + '</div></div>'
+      + notifBlockHTML()
       + '<button class="kzp-btn ghost" data-kzpg="close">' + T('رجوع', 'Back', 'Bumalik') + '</button>'
       + '</div>';
     ov4.addEventListener('click', function (e) {
       var el = e.target, guard = 0;
       while (el && el !== ov4 && guard++ < 8) {
+        var n = el.getAttribute && el.getAttribute('data-kzpn');
+        if (n) {
+          var ns = notifState() || { on: false, hour: 20, minute: 0 };
+          var on = ns.on, hh = ns.hour, mm = ns.minute;
+          if (n === 'toggle') on = !on;
+          if (n === 'h') hh = Number(el.getAttribute('data-arg'));
+          if (n === 'm') mm = Number(el.getAttribute('data-arg'));
+          try { if (window.KZNOTIF && window.KZNOTIF.set) window.KZNOTIF.set(on, hh, mm); } catch (e3) {}
+          try { ov4.parentNode.removeChild(ov4); } catch (e4) {}
+          settingsOverlay();
+          return;
+        }
         var a = el.getAttribute && el.getAttribute('data-kzpg');
         if (a === 'close') { try { ov4.parentNode.removeChild(ov4); } catch (e2) {} return; }
         if (a) {
