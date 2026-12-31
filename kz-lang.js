@@ -36,8 +36,12 @@
     + '.kzl-quick{width:100%;max-width:420px;background:transparent;border:1px solid #3A3126;color:#C9BFB2;'
     + 'border-radius:14px;padding:13px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}'
     + '.f-eg{background:linear-gradient(#CE1126 0 33.3%,#F5F1E6 33.3% 66.6%,#12100E 66.6% 100%)}'
+    + '.f-eg i{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:11px;height:14px;'
+    + 'background:#C09300;clip-path:polygon(50% 0,62% 35%,100% 35%,70% 57%,80% 100%,50% 74%,20% 100%,30% 57%,0 35%,38% 35%)}'
     + '.f-us{background:repeating-linear-gradient(#B22234 0 4px,#F5F1E6 4px 8px)}'
-    + '.f-us i{position:absolute;left:0;top:0;width:42%;height:54%;background:#3C3B6E}'
+    + '.f-us i{position:absolute;left:0;top:0;width:42%;height:54%;background:#3C3B6E;'
+    + 'background-image:radial-gradient(circle,#fff 1px,transparent 1.4px);background-size:7px 7px;'
+    + 'background-position:2px 2px}'
     + '.f-ph{background:linear-gradient(#0038A8 0 50%,#CE1126 50% 100%)}'
     + '.f-ph i{position:absolute;left:0;top:0;width:0;height:0;border-top:26px solid transparent;'
     + 'border-bottom:26px solid transparent;border-left:34px solid #F5F1E6}';
@@ -56,6 +60,21 @@
     { id: 'ph', name: 'فلبيني', cls: 'f-ph' }
   ];
 
+  function hint() {
+    if (!has()) return 'The game will open in this language';
+    var l = cur();
+    if (l === 'ar') return 'ستُفتح اللعبة بهذه اللغة';
+    if (l === 'ph') return 'Bubukas ang laro sa wikang ito';
+    return 'The game will open in this language';
+  }
+
+  function quickLabel() {
+    var l = has() ? cur() : 'en';
+    if (l === 'ar') return 'جولة سريعة';
+    if (l === 'ph') return 'Mabilis na laro';
+    return 'Quick round';
+  }
+
   function open() {
     css();
     if (document.getElementById('kzl-ov')) return;
@@ -64,13 +83,15 @@
     ov.className = 'kzl-ov';
     ov.setAttribute('dir', 'rtl');
     ov.innerHTML = '<div class="kzl-title">اختر لغة اللعب<br>Choose your language<br>Pumili ng wika</div>'
-      + '<div class="kzl-sub">هتفتح اللعبة باللغة دي بعد كده · The game will open in this language</div>'
+      + '<div class="kzl-sub">' + hint() + '</div>'
       + '<div class="kzl-cards">' + LANGS.map(function (l) {
           return '<button class="kzl-card' + (cur() === l.id ? ' on' : '') + '" data-kzl="' + l.id + '">'
             + '<span class="kzl-flag ' + l.cls + '"><i></i></span>'
             + '<span class="kzl-name">' + l.name + '</span></button>';
         }).join('') + '</div>'
-      + '<button class="kzl-quick" data-kzlq="1">جولة سريعة — جولة واحدة · ٣ دقائق / Quick round / Mabilis na round</button>';
+      + '<button class="kzl-quick" data-kzlq="1">'
+      + '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#F0A21B" stroke-width="2" stroke-linejoin="round" style="vertical-align:-2px;margin-inline-end:6px"><path d="M13 2L4 14h7l-1 8 9-12h-7l1-8z"/></svg>'
+      + quickLabel() + '</button>';
     ov.addEventListener('click', function (e) {
       var el = e.target, guard = 0;
       while (el && el !== ov && guard++ < 8) {

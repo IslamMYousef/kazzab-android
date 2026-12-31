@@ -337,6 +337,32 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public void shareImage(final String base64) {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    try {
+                        String data = base64 == null ? "" : base64;
+                        int comma = data.indexOf(',');
+                        if (comma >= 0) data = data.substring(comma + 1);
+                        byte[] bytes = android.util.Base64.decode(data, android.util.Base64.DEFAULT);
+                        java.io.File f = new java.io.File(getCacheDir(), "kazzab-card.png");
+                        java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                        out.write(bytes);
+                        out.close();
+                        Uri uri = Uri.parse("content://" + ShareProvider.AUTHORITY + "/kazzab-card.png");
+                        Intent i = new Intent(Intent.ACTION_SEND);
+                        i.setType("image/png");
+                        i.putExtra(Intent.EXTRA_STREAM, uri);
+                        i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                        startActivity(Intent.createChooser(i, "مشاركة البطاقة"));
+                    } catch (Exception e) {
+                        Toast.makeText(MainActivity.this, "مش قادر أشارك الصورة", Toast.LENGTH_SHORT).show();
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
         public void openOnline() {
             runOnUiThread(new Runnable() {
                 public void run() {

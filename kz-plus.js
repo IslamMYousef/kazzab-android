@@ -103,6 +103,43 @@
     ['غسالة', 'تلاجة'], ['ميكروويف', 'بوتاجاز'], ['كوباية', 'فنجان']
   ];
 
+
+  /* حزم المناسبات — كل زوج ليه مستوى صعوبة: ١ سهلة · ٢ متوسطة · ٣ صعبة */
+  var OCC = {
+    ramadan: { name: 'رمضان', pairs: [
+      ['فانوس', 'فطار', 1], ['سحور', 'فطار', 1], ['كنافة', 'قطايف', 1],
+      ['مسحراتي', 'مؤذن', 1], ['تمر', 'مشمش', 1], ['شربة', 'سلطة', 1],
+      ['تراويح', 'قيام', 2], ['اعتكاف', 'صيام', 2], ['زكاة', 'صدقة', 2],
+      ['عزومة', 'وليمة', 2], ['حلويات', 'مقبلات', 2], ['خيمة', 'سرادق', 2],
+      ['ليلة القدر', 'أول يوم', 3], ['هلال', 'نجمة', 3], ['إمساك', 'أذان', 3],
+      ['عشر الأواخر', 'العشر الأوائل', 3], ['فطور جماعي', 'عزومة عائلية', 3], ['تسحير', 'تراويح', 3]
+    ] },
+    eid: { name: 'العيد', pairs: [
+      ['عيدية', 'هدية', 1], ['كحك', 'بسكوت', 1], ['فسيخ', 'رنجة', 1],
+      ['ملابس جديدة', 'جزمة جديدة', 1], ['زحمة', 'مشاوير', 1], ['كوبري', 'حديقة', 1],
+      ['تكبيرات', 'أغاني', 2], ['سلم', 'عناق', 2], ['زيارة', 'عزومة', 2],
+      ['أضحية', 'عقيقة', 2], ['لحمة', 'شاورما', 2], ['سنة', 'فرحة', 2],
+      ['مصلى العيد', 'ساحة', 3], ['تكبير العيد', 'أذان العصر', 3], ['لمة العيلة', 'لمة الأصحاب', 3],
+      ['العيد الكبير', 'العيد الصغير', 3], ['كحك بالملبن', 'غريبة', 3], ['عرس', 'سبوع', 3]
+    ] },
+    travel: { name: 'سفر', pairs: [
+      ['مطار', 'محطة', 1], ['شنطة', 'حقيبة ظهر', 1], ['تذكرة', 'بوردنج', 1],
+      ['جواز', 'بطاقة', 1], ['فندق', 'شاليه', 1], ['بحر', 'مسبح', 1],
+      ['باسبورت كنترول', 'تفتيش', 2], ['رحلة', 'جولة', 2], ['مرشد', 'سائق', 2],
+      ['خريطة', 'تطبيق ملاحة', 2], ['تأشيرة', 'إقامة', 2], ['عملة', 'صرافة', 2],
+      ['ترانزيت', 'تأخير', 3], ['درجة أولى', 'درجة اقتصادية', 3], ['حجز مؤكد', 'قائمة انتظار', 3],
+      ['تأمين سفر', 'تأمين صحي', 3], ['عربة شنط', 'سير متحرك', 3], ['مغادرة', 'وصول', 3]
+    ] },
+    school: { name: 'مدرسة', pairs: [
+      ['مدرس', 'طالب', 1], ['كشكول', 'كتاب', 1], ['قلم', 'أستيكة', 1],
+      ['فصل', 'فسحة', 1], ['واجب', 'امتحان', 1], ['حافلة', 'مشوار', 1],
+      ['سبورة', 'شاشة', 2], ['درجات', 'نسبة', 2], ['حضور', 'غياب', 2],
+      ['مكتبة', 'معمل', 2], ['ناظر', 'وكيل', 2], ['زي مدرسي', 'بدلة رياضة', 2],
+      ['تقييم', 'اختبار قصير', 3], ['منهج', 'مقرر', 3], ['أنشطة', 'حصص إضافية', 3],
+      ['تسجيل', 'قيد', 3], ['شهادة', 'إفادة', 3], ['فصل دراسي', 'سنة دراسية', 3]
+    ] }
+  };
+
   /* حزمة فلبينية (Tagalog) بنفس مستوى الحزمة المصرية */
   var FIL = [
     ['Kanin', 'Pandesal'], ['Adobo', 'Sinigang'], ['Kape', 'Tsaa'], ['Tubig', 'Yelo'],
@@ -139,6 +176,14 @@
       if (mine.length >= 3) {
         window.PACKS.mine = { name: 'كلماتي', premium: false, pairs: mine };
       }
+      Object.keys(OCC).forEach(function (id) {
+        window.PACKS['occ-' + id] = {
+          name: OCC[id].name,
+          premium: false,
+          pairs: OCC[id].pairs.map(function (p) { return [p[0], p[1]]; }),
+          diff: OCC[id].pairs.map(function (p) { return p[2] || 2; })
+        };
+      });
       window.PACKS['ph-sahra'] = {
         name: 'Filipino',
         premium: false,
@@ -212,6 +257,12 @@
     + 'vertical-align:-0.22em;object-fit:cover;box-shadow:0 0 0 1.5px #F0A21B;margin:0 2px}'
     + '.kzp-facebtn{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #F0A21B}'
     + '.lgsw{display:none !important}'
+    + '.card.howto{flex-wrap:wrap;row-gap:8px;align-items:flex-start}'
+    + '.card.howto .howtx{flex:1 1 auto;min-width:0;max-width:calc(100% - 46px)}'
+    + '.card.howto .btn{flex:0 0 auto;margin-inline-start:auto}'
+    + '.card.howto .howx{flex:0 0 auto}'
+    + '.card.howto .howtx b,.card.howto .howsub{display:block;white-space:normal;overflow-wrap:anywhere}'
+    + '.hero .socialtag{white-space:normal;overflow-wrap:anywhere;text-align:center;line-height:1.5}'
     + '.kzp-mbtn{position:fixed;left:12px;bottom:14px;width:42px;height:42px;border-radius:50%;'
     + 'background:rgba(27,23,18,.92);border:1px solid #4A3A20;color:#F0A21B;font-size:18px;'
     + 'display:flex;align-items:center;justify-content:center;z-index:2147483100;cursor:pointer;'
@@ -247,7 +298,16 @@
   }
   function pickPack(id) {
     var p = (window.PACKS || {})[id];
-    if (p && p.pairs && p.pairs.length) return p;
+    if (p && p.pairs && p.pairs.length) {
+      if (p.diff && p.diff.length === p.pairs.length && CFG.level) {
+        var keep = [];
+        p.pairs.forEach(function (pair, i) {
+          if (Math.abs((p.diff[i] || 2) - CFG.level) <= 0) keep.push(pair);
+        });
+        if (keep.length >= 4) return { name: p.name, pairs: keep };
+      }
+      return p;
+    }
     var keys = Object.keys(window.PACKS || {});
     for (var i = 0; i < keys.length; i++) {
       var q = window.PACKS[keys[i]];
@@ -317,6 +377,7 @@
 
   /* ---------------- شاشة الإعداد ---------------- */
   var CFG = {
+    level: Number(LS.get('level', 2)),
     count: Number(LS.get('count', 4)),
     rounds: Number(LS.get('rounds', 5)),
     turn: Number(LS.get('turn', 45)),
@@ -347,6 +408,11 @@
         'Sabay-sabay sa isang device, walang internet o room code. Ipinapasa ang device; titingnan ng bawat manlalaro ang salita niya nang pribado: isang salita para sa lahat at ibang salita para sa sinungaling.') + '</p>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('عدد اللاعبين', 'Players', 'Mga Manlalaro') + '</div><div class="kzp-chips">' + countChips + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('مجموعة الكلمات', 'Word Pack', 'Set ng Salita') + '</div><div class="kzp-chips">' + packChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('مستوى الصعوبة', 'Difficulty', 'Antas ng hirap') + '</div><div class="kzp-chips">'
+      + [1, 2, 3].map(function (lv) {
+          var nm = lv === 1 ? T('سهلة', 'Easy', 'Madali') : (lv === 2 ? T('متوسطة', 'Medium', 'Katamtaman') : T('صعبة', 'Hard', 'Mahirap'));
+          return '<button class="kzp-chip' + (CFG.level === lv ? ' on' : '') + '" data-kzp="level" data-arg="' + lv + '">' + nm + '</button>';
+        }).join('') + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('عدد الجولات', 'Rounds', 'Mga Round') + '</div><div class="kzp-chips">' + roundChips + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('مدة التلميح لكل لاعب', 'Clue time per player', 'Oras ng clue kada manlalaro') + '</div><div class="kzp-chips">' + turnChips + '</div></div>'
       + '<button class="kzp-btn pri" data-kzp="start">بدء اللعبة</button>'
@@ -481,7 +547,8 @@
       + '<p class="kzp-sub">أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + arNum(best.score) + ' نقاط.</p>'
       + '<div class="kzp-list">' + rows + '</div>'
       + '<button class="kzp-btn pri" data-kzp="again">جلسة جديدة</button>'
-      + '<button class="kzp-btn ghost" data-kzp="share">مشاركة اللعبة</button>'
+      + '<button class="kzp-btn" data-kzp="card">' + T('مشاركة البطاقة كصورة', 'Share result card', 'Ibahagi ang card') + '</button>'
+      + '<button class="kzp-btn ghost" data-kzp="share">' + T('مشاركة اللعبة', 'Share the game', 'Ibahagi ang laro') + '</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>';
   }
 
@@ -639,10 +706,11 @@
     switch (name) {
       case 'pack': CFG.pack = arg; LS.set('pack', arg); SND.tap(); draw(); break;
       case 'count': CFG.count = Number(arg); LS.set('count', arg); SND.tap(); draw(); break;
+      case 'level': CFG.level = Number(arg); LS.set('level', arg); SND.tap(); draw(); break;
       case 'rounds': CFG.rounds = Number(arg); LS.set('rounds', arg); SND.tap(); draw(); break;
       case 'turn': CFG.turn = Number(arg); LS.set('turn', arg); SND.tap(); draw(); break;
       case 'start':
-        S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+        S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack, level: CFG.level });
         SND.whoosh();
         startRound();
         break;
@@ -681,6 +749,7 @@
         break;
       case 'lang': if (window.KZLANG) window.KZLANG.open(); break;
       case 'words': wordsOverlay(); break;
+      case 'card': shareCard(); break;
       case 'share': shareGame(); break;
       case 'close': close(); break;
     }
@@ -756,6 +825,111 @@
       }
     });
     document.body.appendChild(ov2);
+  }
+
+
+  /* ---------------- بطاقة النتيجة كصورة ---------------- */
+  function drawCard(cv) {
+    var W = 1080, H = 1080;
+    cv.width = W; cv.height = H;
+    var c = cv.getContext('2d');
+    var g = c.createLinearGradient(0, 0, 0, H);
+    g.addColorStop(0, '#241C12'); g.addColorStop(0.55, '#161310'); g.addColorStop(1, '#0D0B09');
+    c.fillStyle = g; c.fillRect(0, 0, W, H);
+
+    var rg = c.createRadialGradient(W / 2, 250, 60, W / 2, 250, 620);
+    rg.addColorStop(0, 'rgba(240,162,27,.22)'); rg.addColorStop(1, 'rgba(240,162,27,0)');
+    c.fillStyle = rg; c.fillRect(0, 0, W, H);
+
+    c.strokeStyle = '#F0A21B'; c.lineWidth = 6;
+    c.strokeRect(24, 24, W - 48, H - 48);
+
+    c.textAlign = 'center';
+    c.fillStyle = '#F0A21B';
+    c.font = '800 54px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    c.fillText(T('من الكاذب؟', 'Who is the Liar?', 'Sino ang Sinungaling?'), W / 2, 120);
+    c.fillStyle = '#A79C8E';
+    c.font = '600 30px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    c.fillText(T('انتهت الجلسة', 'Session finished', 'Tapos na ang laro'), W / 2, 168);
+
+    var rank = S.players.slice().sort(function (a, b) { return b.score - a.score; });
+    var best = rank[0];
+    c.fillStyle = '#F5EFE6';
+    c.font = '800 44px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    c.fillText(T('أفضل كاذب: ', 'Best liar: ', 'Pinakamahusay: ') + (best ? best.name : ''), W / 2, 400);
+
+    /* صورة الشخص المقنّع */
+    try {
+      if (window.__kzpFaceImg && window.__kzpFaceImg.complete) {
+        var fi = window.__kzpFaceImg;
+        var R = 70, cx = W / 2, cy = 262;
+        c.save();
+        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.closePath(); c.clip();
+        c.drawImage(fi, cx - R, cy - R, R * 2, R * 2);
+        c.restore();
+        c.beginPath(); c.arc(cx, cy, R, 0, Math.PI * 2); c.strokeStyle = '#F0A21B'; c.lineWidth = 7; c.stroke();
+      }
+    } catch (e) {}
+
+    var top = 445;
+    var rowH = Math.min(96, Math.floor((H - 560) / Math.max(1, rank.length)));
+    rank.forEach(function (p, i) {
+      var y = top + i * rowH;
+      c.fillStyle = i === 0 ? 'rgba(240,162,27,.16)' : 'rgba(255,255,255,.05)';
+      roundRect(c, 90, y, W - 180, rowH - 16, 22);
+      c.fill();
+      c.textAlign = 'right';
+      c.fillStyle = i === 0 ? '#F0A21B' : '#F5EFE6';
+      c.font = '800 38px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+      c.fillText((i + 1) + '. ' + p.name, W - 150, y + rowH / 2 + 6);
+      c.textAlign = 'left';
+      c.fillStyle = '#C9BFB2';
+      c.font = '700 34px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+      c.fillText(arNum(p.score) + ' ' + T('نقطة', 'pts', 'puntos'), 130, y + rowH / 2 + 6);
+      c.textAlign = 'center';
+    });
+
+    c.fillStyle = '#6E645A';
+    c.font = '600 26px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    var packName = '';
+    try { packName = (window.PACKS && window.PACKS[S.cfg.pack] && window.PACKS[S.cfg.pack].name) || ''; } catch (e) {}
+    c.fillText(packName + ' · kazzab', W / 2, H - 70);
+    return cv;
+  }
+
+  function roundRect(c, x, y, w, h, r) {
+    c.beginPath();
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
+
+  function preloadFace() {
+    try {
+      if (window.__kzpFaceImg) return;
+      var im = new Image();
+      im.src = FACE_URI;
+      window.__kzpFaceImg = im;
+    } catch (e) {}
+  }
+
+  function shareCard() {
+    try {
+      var cv = drawCard(document.createElement('canvas'));
+      var url = cv.toDataURL('image/png');
+      if (window.KZApp && window.KZApp.shareImage) { window.KZApp.shareImage(url); return; }
+      var a = document.createElement('a');
+      a.href = url;
+      a.download = 'kazzab-card.png';
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(function () { try { a.parentNode.removeChild(a); } catch (e) {} }, 500);
+    } catch (e) {
+      try { if (window.KZApp && window.KZApp.toast) window.KZApp.toast('مش قادر أعمل البطاقة'); } catch (e2) {}
+    }
   }
 
   function open() {
@@ -978,6 +1152,7 @@
     scheduleSwap();
     initMusic();
     quickPlayIfAsked();
+    preloadFace();
     try {
       var mo = new MutationObserver(function () { injectEntry(); scheduleSwap(); });
       mo.observe(document.body, { childList: true, subtree: true });
@@ -988,7 +1163,7 @@
 
   window.KZP = {
     open: open, arNum: arNum, close: close, onBack: onBack, version: VERSION, pack: EGY,
-    snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack, T: T, lang: curLang,
+    drawCard: drawCard, snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack, T: T, lang: curLang,
     onAppPause: function () { if (musicEl) { try { musicEl.pause(); } catch (e) {} } },
     onAppResume: function () { if (!musicMuted) tryPlayMusic(); },
     muted: function () { return musicMuted; },
