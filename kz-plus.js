@@ -102,6 +102,25 @@
     ['مروحة', 'تكييف'], ['بلكونة', 'سطح'], ['أسانسير', 'سلم'],
     ['غسالة', 'تلاجة'], ['ميكروويف', 'بوتاجاز'], ['كوباية', 'فنجان']
   ];
+
+  /* حزمة فلبينية (Tagalog) بنفس مستوى الحزمة المصرية */
+  var FIL = [
+    ['Kanin', 'Pandesal'], ['Adobo', 'Sinigang'], ['Kape', 'Tsaa'], ['Tubig', 'Yelo'],
+    ['Pancit', 'Lugaw'], ['Halo-halo', 'Leche flan'], ['Itlog', 'Tokwa'], ['Manok', 'Baboy'],
+    ['Isda', 'Hipon'], ['Mangga', 'Saging'], ['Bayabas', 'Papaya'], ['Talong', 'Kalabasa'],
+    ['Bawang', 'Sibuyas'], ['Toyo', 'Suka'], ['Asin', 'Asukal'], ['Sili', 'Paminta'],
+    ['Jeepney', 'Tricycle'], ['Bus', 'MRT'], ['Bangka', 'Bapor'], ['Bisikleta', 'Motor'],
+    ['Eroplano', 'Tren'], ['Kalsada', 'Tulay'], ['Palengke', 'Mall'], ['Simbahan', 'Kapilya'],
+    ['Paaralan', 'Unibersidad'], ['Guro', 'Doktor'], ['Estudyante', 'Kaibigan'], ['Pamilya', 'Kapitbahay'],
+    ['Nanay', 'Lola'], ['Tatay', 'Lolo'], ['Ate', 'Kuya'], ['Tita', 'Tito'],
+    ['Bahay', 'Kubo'], ['Bintana', 'Pinto'], ['Kama', 'Upuan'], ['Mesa', 'Kabinet'],
+    ['Bentilador', 'Aircon'], ['Telepono', 'Tablet'], ['Charger', 'Powerbank'], ['Radyo', 'TV'],
+    ['Araw', 'Buwan'], ['Ulan', 'Bagyo'], ['Hangin', 'Ulap'], ['Dagat', 'Ilog'],
+    ['Bundok', 'Burol'], ['Puno', 'Dahon'], ['Bulaklak', 'Damuhan'], ['Aso', 'Pusa'],
+    ['Ibon', 'Isda'], ['Langaw', 'Langgam'], ['Pasko', 'Bagong Taon'], ['Kaarawan', 'Kasal'],
+    ['Basketball', 'Volleyball'], ['Sipa', 'Patintera'], ['Cellphone', 'Laptop'], ['Sapatos', 'Tsinelas'],
+    ['Pera', 'Barya'], ['Sahod', 'Baon'], ['Trabaho', 'Pahinga'], ['Umaga', 'Gabi']
+  ];
   function registerPack() {
     try {
       if (!window.PACKS) return;
@@ -109,6 +128,11 @@
         name: 'مصرية',
         premium: false,
         pairs: EGY.map(function (p) { return [p[0], p[1]]; })
+      };
+      window.PACKS['ph-sahra'] = {
+        name: 'Filipino',
+        premium: false,
+        pairs: FIL.map(function (p) { return [p[0], p[1]]; })
       };
     } catch (e) {}
   }
@@ -177,6 +201,7 @@
     + '.kzp-emoji-face{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;'
     + 'vertical-align:-0.22em;object-fit:cover;box-shadow:0 0 0 1.5px #F0A21B;margin:0 2px}'
     + '.kzp-facebtn{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #F0A21B}'
+    + '.lgsw{display:none !important}'
     + '.kzp-mbtn{position:fixed;left:12px;bottom:14px;width:42px;height:42px;border-radius:50%;'
     + 'background:rgba(27,23,18,.92);border:1px solid #4A3A20;color:#F0A21B;font-size:18px;'
     + 'display:flex;align-items:center;justify-content:center;z-index:2147483100;cursor:pointer;'
@@ -199,6 +224,13 @@
       return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
     });
   }
+  function curLang() {
+    try { var v = localStorage.getItem('kz.lang'); return (v === 'en' || v === 'ph') ? v : 'ar'; } catch (e) { return 'ar'; }
+  }
+  function T(ar, en, ph) {
+    var l = curLang();
+    return l === 'en' ? (en || ar) : (l === 'ph' ? (ph || en || ar) : ar);
+  }
   function rnd(n) { return Math.floor(Math.random() * n); }
   function arNum(n) {
     return String(n == null ? '' : n).replace(/[0-9]/g, function (d) { return '\u0660\u0661\u0662\u0663\u0664\u0665\u0666\u0667\u0668\u0669'.charAt(+d); });
@@ -216,21 +248,30 @@
   function packList() {
     var out = [];
     var P = window.PACKS || {};
+    var lang = curLang();
+    var langOf = function (id, nm) {
+      if (id === 'sahra') return 'ar';
+      if (id === 'ph-sahra') return 'ph';
+      if (/^(en|ph)-/.test(id)) return id.slice(0, 2);
+      if (/[\u0600-\u06FF]/.test(nm)) return 'ar';
+      return 'en';
+    };
     Object.keys(P).forEach(function (id) {
       var p = P[id];
       if (!p || !p.pairs || p.pairs.length < 8) return;
       var nm = String(p.name || id);
-      /* العربي بس — الحزم الإنجليزي والفلبيني مالهاش لازمة في طاولة مصرية */
-      if (id !== 'sahra' && !/[\u0600-\u06FF]/.test(nm)) return;
+      if (langOf(id, nm) !== lang) return;
       out.push({ id: id, name: nm, n: p.pairs.length });
     });
+    var firstId = lang === 'ar' ? 'sahra' : (lang === 'ph' ? 'ph-sahra' : null);
     out.sort(function (a, b) {
-      if (a.id === 'sahra') return -1;
-      if (b.id === 'sahra') return 1;
+      if (a.id === firstId) return -1;
+      if (b.id === firstId) return 1;
       return 0;
     });
     return out;
   }
+
   function defNames(n) {
     var base = ['اللاعب ١', 'اللاعب ٢', 'اللاعب ٣', 'اللاعب ٤', 'اللاعب ٥', 'اللاعب ٦', 'اللاعب ٧', 'اللاعب ٨', 'اللاعب ٩', 'اللاعب ١٠'];
     var a = [];
@@ -280,22 +321,27 @@
       return '<button class="kzp-chip' + (CFG.count === n ? ' on' : '') + '" data-kzp="count" data-arg="' + n + '">' + arNum(n) + '</button>';
     }).join('');
     var roundChips = [3, 5, 7, 10].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + arNum(n) + ' جولات</button>';
+      return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + arNum(n) + T(' جولات', ' rounds', ' round') + '</button>';
     }).join('');
     var turnChips = [30, 45, 60, 0].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? arNum(n) + ' ثانية' : 'بدون مؤقّت') + '</button>';
+      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? arNum(n) + T(' ثانية', 's', 's') : T('بدون مؤقّت', 'No timer', 'Walang timer')) + '</button>';
     }).join('');
     return ''
-      + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> لعب محلي — جهاز واحد</div>'
-      + '<p class="kzp-sub">يجتمع اللاعبون على جهاز واحد دون إنترنت أو رمز غرفة. يُمرَّر الجهاز بين اللاعبين، ويرى كل لاعب كلمته على حدة: كلمة مشتركة للجميع وكلمة مختلفة للكاذب.</p>'
-      + '<div class="kzp-card"><div class="kzp-lbl">عدد اللاعبين</div><div class="kzp-chips">' + countChips + '</div></div>'
-      + '<div class="kzp-card"><div class="kzp-lbl">مجموعة الكلمات</div><div class="kzp-chips">' + packChips + '</div></div>'
-      + '<div class="kzp-card"><div class="kzp-lbl">عدد الجولات</div><div class="kzp-chips">' + roundChips + '</div></div>'
-      + '<div class="kzp-card"><div class="kzp-lbl">مدة التلميح لكل لاعب</div><div class="kzp-chips">' + turnChips + '</div></div>'
+      + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> '
+      + T('لعب محلي — جهاز واحد', 'Local Play — One Device', 'Lokal na Laro — Isang Device') + '</div>'
+      + '<p class="kzp-sub">' + T(
+        'يجتمع اللاعبون على جهاز واحد دون إنترنت أو رمز غرفة. يُمرَّر الجهاز بين اللاعبين، ويرى كل لاعب كلمته على حدة: كلمة مشتركة للجميع وكلمة مختلفة للكاذب.',
+        'All players share one device with no internet or room code. Pass the device around; each player views their word privately: a shared word for everyone and a different word for the liar.',
+        'Sabay-sabay sa isang device, walang internet o room code. Ipinapasa ang device; titingnan ng bawat manlalaro ang salita niya nang pribado: isang salita para sa lahat at ibang salita para sa sinungaling.') + '</p>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('عدد اللاعبين', 'Players', 'Mga Manlalaro') + '</div><div class="kzp-chips">' + countChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('مجموعة الكلمات', 'Word Pack', 'Set ng Salita') + '</div><div class="kzp-chips">' + packChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('عدد الجولات', 'Rounds', 'Mga Round') + '</div><div class="kzp-chips">' + roundChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('مدة التلميح لكل لاعب', 'Clue time per player', 'Oras ng clue kada manlalaro') + '</div><div class="kzp-chips">' + turnChips + '</div></div>'
       + '<button class="kzp-btn pri" data-kzp="start">بدء اللعبة</button>'
       + '<button class="kzp-btn" data-kzp="bt">📶 لعب محلي — بلوتوث (بدون إنترنت)</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>'
-      + '<div class="kzp-foot">الإصدار ' + VERSION + '</div>';
+      + '<button class="kzp-btn ghost" data-kzp="lang">' + T('اللغة', 'Language', 'Wika') + '</button>'
+      + '<div class="kzp-foot">' + T('الإصدار', 'Version', 'Bersyon') + ' ' + VERSION + '</div>';
   }
 
   /* ---------------- شاشة تسليم الموبايل ---------------- */
@@ -620,6 +666,7 @@
         if (window.KZBTUI) { window.KZBTUI.open(); }
         else { try { window.KZApp && window.KZApp.toast('ميزة البلوتوث متاحة داخل تطبيق أندرويد فقط.'); } catch (e) {} }
         break;
+      case 'lang': if (window.KZLANG) window.KZLANG.open(); break;
       case 'share': shareGame(); break;
       case 'close': close(); break;
     }
@@ -702,8 +749,8 @@
       btn.id = 'kzp-entry';
       btn.className = 'kzp-entry';
       btn.innerHTML = '<img class="ic kzp-facebtn" src="' + FACE_URI + '" alt="">'
-        + '<span><b>لعب محلي — جهاز واحد</b>'
-        + '<span>من ٣ إلى ١٠ لاعبين على جهاز واحد، بدون إنترنت</span></span>';
+        + '<span><b>' + T('لعب محلي — جهاز واحد', 'Local Play — One Device', 'Lokal na Laro — Isang Device') + '</b>'
+        + '<span>' + T('من ٣ إلى ١٠ لاعبين على جهاز واحد، بدون إنترنت', '3 to 10 players on one device, no internet', '3 hanggang 10 manlalaro sa isang device, walang internet') + '</span></span>';
       btn.addEventListener('click', function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
         open();
@@ -867,7 +914,7 @@
 
   window.KZP = {
     open: open, arNum: arNum, close: close, onBack: onBack, version: VERSION, pack: EGY,
-    snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack,
+    snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack, T: T, lang: curLang,
     onAppPause: function () { if (musicEl) { try { musicEl.pause(); } catch (e) {} } },
     onAppResume: function () { if (!musicMuted) tryPlayMusic(); },
     muted: function () { return musicMuted; },

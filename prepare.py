@@ -174,7 +174,7 @@ def main():
         print("unexpected page: head/body missing", file=sys.stderr)
         sys.exit(4)
     html = html.replace("</head>", '<script src="shim.js"></script>\n</head>', 1)
-    html = html.replace("</body>", '<script src="kz-plus.js"></script>\n<script src="kz-bt.js"></script>\n</body>', 1)
+    html = html.replace("</body>", '<script src="kz-plus.js"></script>\n<script src="kz-bt.js"></script>\n<script src="kz-lang.js"></script>\n</body>', 1)
 
     with open(os.path.join(assets, "index.html"), "w", encoding="utf-8") as f:
         f.write(html)
@@ -183,6 +183,7 @@ def main():
     os.makedirs(os.path.join(assets, "music"), exist_ok=True)
     shutil.copyfile(os.path.join(ROOT, "ambient.ogg"), os.path.join(assets, "music", "ambient.ogg"))
     shutil.copyfile(os.path.join(ROOT, "kz-bt.js"), os.path.join(assets, "kz-bt.js"))
+    shutil.copyfile(os.path.join(ROOT, "kz-lang.js"), os.path.join(assets, "kz-lang.js"))
     face_b64 = base64.b64encode(open(os.path.join(icons_src, "face_small.png"), "rb").read()).decode()
     plus = open(os.path.join(ROOT, "kz-plus.js"), encoding="utf-8").read()
     plus = plus.replace(FACE_TOKEN, "data:image/png;base64," + face_b64)
