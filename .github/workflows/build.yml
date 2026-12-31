@@ -8,10 +8,6 @@ on:
 permissions:
   contents: write
 
-env:
-  VERSION_NAME: "1.2.4"
-  VERSION_CODE: "9"
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -22,6 +18,14 @@ jobs:
         with:
           distribution: temurin
           java-version: "17"
+
+      - name: Read version from AndroidManifest
+        run: |
+          V=$(grep -o 'android:versionName="[^"]*"' AndroidManifest.xml | head -1 | sed 's/.*="//; s/"$//')
+          C=$(grep -o 'android:versionCode="[^"]*"' AndroidManifest.xml | head -1 | sed 's/.*="//; s/"$//')
+          echo "VERSION_NAME=$V" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$C" >> "$GITHUB_ENV"
+          echo "version: $V ($C)"
 
       - name: Android SDK check
         run: |
@@ -64,8 +68,8 @@ jobs:
             - APK جاهز للتركيب (أندرويد ٥.٠ وأحدث، كل المعماريات).
             - AAB للمتجر.
           files: |
-            build/kazzab-1.2.4.apk
-            build/kazzab-1.2.4.aab
+            build/kazzab-${{ env.VERSION_NAME }}.apk
+            build/kazzab-${{ env.VERSION_NAME }}.aab
 
       - name: Badging
         run: head -8 build/badging.txt
