@@ -57,7 +57,7 @@
   var LANGS = [
     { id: 'ar', name: 'عربي', cls: 'f-eg' },
     { id: 'en', name: 'English', cls: 'f-us' },
-    { id: 'ph', name: 'فلبيني', cls: 'f-ph' }
+    { id: 'ph', name: 'Filipino', cls: 'f-ph' }
   ];
 
   function hint() {

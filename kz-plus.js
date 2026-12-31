@@ -9,7 +9,7 @@
   'use strict';
   if (window.KZP) return;
 
-  var VERSION = '1.0.1';
+  var VERSION = '1.2.3';
   var FACE_URI = '__FACE_URI__';
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('kzp_' + k); return v == null ? d : v; } catch (e) { return d; } },
@@ -211,6 +211,20 @@
     + 'background:#2A231B;color:#F5EFE6;cursor:pointer}'
     + '.kzp-btn:active{transform:scale(.99)}'
     + '.kzp-btn.pri{background:linear-gradient(180deg,#F7B53C,#E0901A);color:#1A1410}'
+    + '.kzp-btn.daily{background:linear-gradient(180deg,#3A2A12,#2A2013);border:1px solid #4A3A20;color:#F7C25A;font-size:15px}'
+    + '.kzp-btn.done{background:#241E17;border:1px solid #352C21;color:#8C8073}'
+    + '.kzp-stat{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#C9BFB2}'
+    + '.kzp-stat b{color:#F0A21B}'
+    + '.kzp-badge-row{display:flex;align-items:center;gap:10px;background:#1B1712;border:1px solid #2C251C;'
+    + 'border-radius:14px;padding:12px 14px;margin-bottom:8px}'
+    + '.kzp-badge-row.on{border-color:#4A3A20;background:#241C12}'
+    + '.kzp-badge-row .t{flex:1;font-size:14px;color:#F5EFE6}'
+    + '.kzp-badge-row .t small{display:block;color:#8C8073;font-size:12px;margin-top:2px}'
+    + '.kzp-badge-row .s{font-size:12px;color:#C9BFB2}'
+    + '.kzp-badge-row.on .s{color:#F0A21B}'
+    + '.kzp-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);z-index:2147483600;'
+    + 'background:rgba(27,23,18,.96);border:1px solid #4A3A20;color:#F0A21B;font-size:15px;'
+    + 'padding:12px 18px;border-radius:14px;box-shadow:0 10px 30px rgba(0,0,0,.45)}'
     + '.kzp-btn.ghost{background:transparent;border:1px solid #3A3126;color:#C9BFB2;font-size:15px;padding:13px}'
     + '.kzp-big{font-size:22px;font-weight:800;line-height:1.5}'
     + '.kzp-word{font-size:34px;font-weight:900;text-align:center;padding:26px 12px;border-radius:18px;'
@@ -375,6 +389,141 @@
     };
   }
 
+  /* ---------------- التحدي اليومي والسلسلة والشارات ---------------- */
+  function dayKey(d) {
+    d = d || new Date();
+    var m = d.getMonth() + 1, dd = d.getDate();
+    return d.getFullYear() + '-' + (m < 10 ? '0' + m : m) + '-' + (dd < 10 ? '0' + dd : dd);
+  }
+  function dayNumber(d) {
+    d = d || new Date();
+    return Math.floor(Date.UTC(d.getFullYear(), d.getMonth(), d.getDate()) / 86400000);
+  }
+  function hash32(str) {
+    var h = 2166136261;
+    for (var i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 16777619) >>> 0; }
+    return h >>> 0;
+  }
+  function prng(seed) {
+    var s2 = seed >>> 0;
+    return function () {
+      s2 = (s2 + 0x6D2B79F5) >>> 0;
+      var t = s2;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+  /* نفس الكلمات لكل الناس في نفس اليوم، ومفيش تكرار قبل ما الحزمة تخلص:
+     بنقسّم الأيام لدورات بحجم الحزمة، وكل دورة ليها ترتيب ثابت مشتق من رقمها. */
+  function dailyPair(packId) {
+    var p = (window.PACKS || {})[packId];
+    if (!p || !p.pairs || !p.pairs.length) p = pickPack(packId);
+    if (!p || !p.pairs || !p.pairs.length) p = { pairs: [['فول', 'طعمية']] };
+    var pairs = p.pairs, n = pairs.length, day = dayNumber();
+    var cycle = Math.floor(day / n), pos = ((day % n) + n) % n;
+    var r = prng(hash32(packId + '#' + cycle));
+    var order = [], i;
+    for (i = 0; i < n; i++) order.push(i);
+    for (i = n - 1; i > 0; i--) { var j = Math.floor(r() * (i + 1)); var t = order[i]; order[i] = order[j]; order[j] = t; }
+    var pr = pairs[order[pos]];
+    var flip = (hash32(packId + '#' + day + '#f') % 2) === 1;
+    return {
+      pair: [String(flip ? pr[1] : pr[0]), String(flip ? pr[0] : pr[1])],
+      kazab: hash32(packId + '#' + day + '#k') % 4,
+      pos: pos + 1,
+      total: n
+    };
+  }
+
+  var ST_KEY = 'stats';
+  function iso(t) { return '\u2066' + t + '\u2069'; }          // عزل ثنائي الاتجاه للأرقام
+  function daysLabel(n) {
+    n = Number(n) || 0;
+    var w = (n === 1 || n === 2) ? 'يوم' : (n >= 3 && n <= 10 ? 'أيام' : 'يومًا');
+    return arNum(n) + ' ' + w;
+  }
+  function STREAK() { return stLoad().streak; }
+  function stLoad() {
+    var raw = LS.get(ST_KEY, ''), o = null;
+    try { o = raw ? JSON.parse(raw) : null; } catch (e) { o = null; }
+    if (!o || typeof o !== 'object') o = {};
+    if (!o.badges || typeof o.badges !== 'object') o.badges = {};
+    if (!Array.isArray(o.days)) o.days = [];
+    var nums = ['sessions', 'rounds', 'catches', 'dailyCount', 'dailyPoints', 'streak', 'bestStreak'];
+    nums.forEach(function (k) { if (typeof o[k] !== 'number' || o[k] < 0) o[k] = 0; });
+    if (typeof o.dailyLast !== 'string') o.dailyLast = '';
+    if (typeof o.lastDay !== 'string') o.lastDay = '';
+    return o;
+  }
+  function stSave(o) { LS.set(ST_KEY, JSON.stringify(o)); }
+  function stTouch(o) {
+    var t = dayKey();
+    if (o.lastDay === t) return o;
+    var yesterday = dayNumber() - 1, cont = false;
+    if (o.lastDay) {
+      var p = o.lastDay.split('-');
+      if (p.length === 3) cont = (Math.floor(Date.UTC(+p[0], +p[1] - 1, +p[2]) / 86400000) === yesterday);
+    }
+    o.streak = cont ? (o.streak + 1) : 1;
+    if (o.streak > o.bestStreak) o.bestStreak = o.streak;
+    o.lastDay = t;
+    if (o.days.indexOf(t) < 0) { o.days.push(t); if (o.days.length > 400) o.days = o.days.slice(-400); }
+    return o;
+  }
+
+  var BADGES = [
+    { id: 'session-1', name: 'الجلسة الأولى', desc: 'إكمال أول جلسة كاملة', goal: 1, val: function (o) { return o.sessions; } },
+    { id: 'catch-1', name: 'الإصابة الأولى', desc: 'كشف الكاذب في جولة', goal: 1, val: function (o) { return o.catches; } },
+    { id: 'rounds-10', name: 'عشر جولات', desc: 'إكمال ١٠ جولات', goal: 10, val: function (o) { return o.rounds; } },
+    { id: 'rounds-50', name: 'خمسون جولة', desc: 'إكمال ٥٠ جولة', goal: 50, val: function (o) { return o.rounds; } },
+    { id: 'streak-7', name: 'سبعة أيام متتابعة', desc: 'اللعب في ٧ أيام متتابعة', goal: 7, val: function (o) { return o.bestStreak; } },
+    { id: 'daily-1', name: 'أول تحدي يومي', desc: 'إكمال أول تحدي يومي', goal: 1, val: function (o) { return o.dailyCount; } },
+    { id: 'daily-10', name: 'عشرة تحديات', desc: 'إكمال ١٠ تحديات يومية', goal: 10, val: function (o) { return o.dailyCount; } },
+    { id: 'daily-25', name: 'خمسة وعشرون تحديًا', desc: 'إكمال ٢٥ تحديًا يوميًا', goal: 25, val: function (o) { return o.dailyCount; } }
+  ];
+  function stUnlock(o) {
+    var got = [];
+    BADGES.forEach(function (b) {
+      if (o.badges[b.id]) return;
+      if (b.val(o) >= b.goal) { o.badges[b.id] = dayKey(); got.push(b); }
+    });
+    return got;
+  }
+  function stAfterSession(rounds, daily, caught) {
+    var o = stLoad();
+    stTouch(o);
+    if (caught) o.catches += 1;
+    if (daily) {
+      o.dailyCount += 1;
+      o.dailyPoints += (caught ? 2 : 0);
+      o.dailyLast = dayKey();
+    } else {
+      o.sessions += 1;
+      o.rounds += Math.max(1, rounds || 1);
+    }
+    var got = stUnlock(o);
+    stSave(o);
+    return got;
+  }
+  function dailyDoneToday() { var o = stLoad(); return o.dailyLast === dayKey(); }
+  function toastLine(msg) {
+    try {
+      if (window.KZApp && window.KZApp.toast) { window.KZApp.toast(msg); return; }
+    } catch (e) {}
+    var d = document.createElement('div');
+    d.className = 'kzp-toast';
+    d.setAttribute('dir', 'rtl');
+    d.textContent = msg;
+    document.body.appendChild(d);
+    setTimeout(function () { try { d.parentNode.removeChild(d); } catch (e2) {} }, 3600);
+  }
+  function announceBadges(list) {
+    if (!list || !list.length) return;
+    SND && SND.win && SND.win();
+    toastLine('شارة جديدة: ' + list[0].name + (list.length > 1 ? ' (+' + arNum(list.length - 1) + ')' : ''));
+  }
+
   /* ---------------- شاشة الإعداد ---------------- */
   var CFG = {
     level: Number(LS.get('level', 2)),
@@ -415,12 +564,22 @@
         }).join('') + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('عدد الجولات', 'Rounds', 'Mga Round') + '</div><div class="kzp-chips">' + roundChips + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">' + T('مدة التلميح لكل لاعب', 'Clue time per player', 'Oras ng clue kada manlalaro') + '</div><div class="kzp-chips">' + turnChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('التقدم', 'Progress', 'Progreso') + '</div>'
+      + '<div class="kzp-stat">'
+      + '<span>' + T('السلسلة', 'Streak', 'Sunod-sunod') + ': <b>' + daysLabel(STREAK()) + '</b></span>'
+      + '<span>' + T('نقاط التحدي', 'Challenge points', 'Puntos') + ': <b>' + arNum(stLoad().dailyPoints) + '</b></span>'
+      + '<span>' + T('الشارات', 'Badges', 'Mga badge') + ': <b>' + iso(arNum(Object.keys(stLoad().badges).length) + '/' + arNum(BADGES.length)) + '</b></span>'
+      + '</div></div>'
       + '<button class="kzp-btn pri" data-kzp="start">بدء اللعبة</button>'
-      + '<button class="kzp-btn" data-kzp="bt">📶 لعب محلي — بلوتوث (بدون إنترنت)</button>'
+      + (dailyDoneToday()
+          ? '<button class="kzp-btn done" data-kzp="daily">' + T('تحدي اليوم — تم اليوم ✓', 'Daily challenge — done today ✓', 'Hamong araw — tapos na ✓') + '</button>'
+          : '<button class="kzp-btn daily" data-kzp="daily">' + T('تحدي اليوم', 'Daily challenge', 'Hamong araw') + ' · ' + T('كلمات ثابتة للجميع', 'same words for everyone', 'pareho ang salita') + '</button>')
+      + '<button class="kzp-btn ghost" data-kzp="badges">' + T('السلسلة والشارات', 'Streak and badges', 'Sunod-sunod at badge') + '</button>'
+      + '<button class="kzp-btn" data-kzp="bt">لعب محلي — بلوتوث (بدون إنترنت)</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>'
       + '<button class="kzp-btn ghost" data-kzp="words">' + T('أضف كلماتك', 'Add your own words', 'Magdagdag ng salita') + '</button>'
       + '<button class="kzp-btn ghost" data-kzp="lang">' + T('اللغة', 'Language', 'Wika') + '</button>'
-      + '<div class="kzp-foot">' + T('الإصدار', 'Version', 'Bersyon') + ' ' + VERSION + '</div>';
+      + '<div class="kzp-foot">' + T('الإصدار', 'Version', 'Bersyon') + ' ' + arNum(VERSION) + '</div>';
   }
 
   /* ---------------- شاشة تسليم الموبايل ---------------- */
@@ -541,6 +700,28 @@
         + '<span class="c" style="text-align:left">' + arNum(p.score) + ' نقطة</span></div>';
     }).join('');
     var best = rank[0];
+    if (S.cfg && S.cfg.daily) {
+      var st = stLoad();
+      var won = !!S.caught;
+      return ''
+        + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
+        + '<div class="kzp-h1">' + T('تحدي اليوم', 'Daily challenge', 'Hamong araw') + '</div>'
+        + '<p class="kzp-sub">' + (won
+            ? T('أصابت المجموعة الكاذب.', 'The group caught the liar.', 'Nahuli ng grupo ang sinungaling.')
+            : T('نجح الكاذب في الإفلات.', 'The liar got away.', 'Nakalusot ang sinungaling.')) + '</p>'
+        + '<div class="kzp-card"><div class="kzp-lbl">' + T('نتيجة التحدي', 'Challenge result', 'Resulta') + '</div>'
+        + '<div class="kzp-stat">'
+        + '<span>' + T('نقاط هذه الجولة', 'This round', 'Ngayong round') + ': <b>' + arNum(won ? 2 : 0) + '</b></span>'
+        + '<span>' + T('إجمالي نقاط التحدي', 'Total', 'Kabuuan') + ': <b>' + arNum(st.dailyPoints) + '</b></span>'
+        + '<span>' + T('السلسلة', 'Streak', 'Sunod-sunod') + ': <b>' + daysLabel(st.streak) + '</b></span>'
+        + '<span>' + T('تحديات مكتملة', 'Challenges done', 'Tapos na') + ': <b>' + arNum(st.dailyCount) + '</b></span>'
+        + '</div></div>'
+        + '<div class="kzp-list">' + rows + '</div>'
+        + (S.newBadges && S.newBadges.length ? '<p class="kzp-sub">' + T('شارات جديدة', 'New badges', 'Bagong badge') + ': <b>' + esc(S.newBadges.map(function (b) { return b.name; }).join(' · ')) + '</b></p>' : '')
+        + '<button class="kzp-btn pri" data-kzp="card">' + T('مشاركة البطاقة كصورة', 'Share result card', 'Ibahagi ang card') + '</button>'
+        + '<button class="kzp-btn ghost" data-kzp="badges">' + T('السلسلة والشارات', 'Streak and badges', 'Sunod-sunod at badge') + '</button>'
+        + '<button class="kzp-btn ghost" data-kzp="close">' + T('رجوع', 'Back', 'Bumalik') + '</button>';
+    }
     return ''
       + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
       + '<div class="kzp-h1">🏆 انتهت الجلسة</div>'
@@ -551,7 +732,9 @@
         })() + '</p>'
       + '<div class="kzp-list">' + rows + '</div>'
       + '<button class="kzp-btn pri" data-kzp="again">جلسة جديدة</button>'
+      + (S.newBadges && S.newBadges.length ? '<p class="kzp-sub">' + T('شارات جديدة', 'New badges', 'Bagong badge') + ': <b>' + esc(S.newBadges.map(function (b) { return b.name; }).join(' · ')) + '</b></p>' : '')
       + '<button class="kzp-btn" data-kzp="card">' + T('مشاركة البطاقة كصورة', 'Share result card', 'Ibahagi ang card') + '</button>'
+      + '<button class="kzp-btn ghost" data-kzp="badges">' + T('السلسلة والشارات', 'Streak and badges', 'Sunod-sunod at badge') + '</button>'
       + '<button class="kzp-btn ghost" data-kzp="share">' + T('مشاركة اللعبة', 'Share the game', 'Ibahagi ang laro') + '</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>';
   }
@@ -586,12 +769,20 @@
   }
 
   function startRound() {
-    var pk = pickPack(S.cfg.pack);
-    var pairs = (pk && pk.pairs) || [['فول', 'طعمية']];
-    var pr = pairs[rnd(pairs.length)];
-    S.pair = [String(pr[0] || 'كلمة'), String(pr[1] || 'كلمة تانية')];
-    if (rnd(2)) S.pair = [S.pair[1], S.pair[0]];
-    S.kazab = rnd(S.players.length);
+    if (S.cfg.daily) {
+      var d = dailyPair(S.cfg.pack);
+      S.pair = [String(d.pair[0] || 'كلمة'), String(d.pair[1] || 'كلمة تانية')];
+      S.kazab = d.kazab % S.players.length;
+      S.dailyPos = d.pos;
+      S.dailyTotal = d.total;
+    } else {
+      var pk = pickPack(S.cfg.pack);
+      var pairs = (pk && pk.pairs) || [['فول', 'طعمية']];
+      var pr = pairs[rnd(pairs.length)];
+      S.pair = [String(pr[0] || 'كلمة'), String(pr[1] || 'كلمة تانية')];
+      if (rnd(2)) S.pair = [S.pair[1], S.pair[0]];
+      S.kazab = rnd(S.players.length);
+    }
     S.order = S.players.map(function (_, i) { return i; });
     for (var i = S.order.length - 1; i > 0; i--) {
       var j = rnd(i + 1), t = S.order[i];
@@ -658,6 +849,8 @@
   function nextRound() {
     if (S.round + 1 >= S.totalRounds) {
       S.phase = 'final';
+      try { S.newBadges = stAfterSession(S.totalRounds, !!S.cfg.daily, !!S.caught); } catch (e) {}
+      try { announceBadges(S.newBadges); } catch (e) {}
       stopTimer();
       SND.win();
       buzz(260);
@@ -747,6 +940,19 @@
         SND.whoosh();
         startRound();
         break;
+      case 'daily': {
+        if (dailyDoneToday()) {
+          toastLine(T('أكملت تحدي اليوم بالفعل', 'You already finished today\'s challenge', 'Tapos mo na ang hamon ngayon'));
+          SND && SND.tap && SND.tap();
+          break;
+        }
+        var dp = dailyPair(CFG.pack);
+        S = newGame({ count: 4, rounds: 1, turn: CFG.turn, pack: CFG.pack, level: CFG.level, daily: true });
+        SND.whoosh();
+        startRound();
+        break;
+      }
+      case 'badges': statsOverlay(); break;
       case 'bt':
         if (window.KZBTUI) { window.KZBTUI.open(); }
         else { try { window.KZApp && window.KZApp.toast('ميزة البلوتوث متاحة داخل تطبيق أندرويد فقط.'); } catch (e) {} }
@@ -786,6 +992,48 @@
     } catch (e) {}
   }
 
+
+  /* ---------------- شاشة السلسلة والشارات ---------------- */
+  function statsOverlay() {
+    var o = stLoad();
+    var rows = BADGES.map(function (b) {
+      var on = !!o.badges[b.id];
+      var cur = Math.min(b.val(o), b.goal);
+      return '<div class="kzp-badge-row' + (on ? ' on' : '') + '">'
+        + '<div class="t">' + esc(b.name) + '<small>' + esc(b.desc) + '</small></div>'
+        + '<div class="s">' + (on ? 'مفتوحة ✓' : iso(arNum(cur) + '/' + arNum(b.goal))) + '</div>'
+        + '</div>';
+    }).join('');
+    var ov3 = document.createElement('div');
+    ov3.className = 'kzp-ov';
+    ov3.id = 'kzp-stats';
+    ov3.setAttribute('dir', 'rtl');
+    ov3.innerHTML = '<div class="kzp-wrap">'
+      + '<div class="kzp-h1">' + T('السلسلة والشارات', 'Streak and badges', 'Sunod-sunod at badge') + '</div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('الحصيلة', 'Totals', 'Kabuuan') + '</div>'
+      + '<div class="kzp-stat">'
+      + '<span>' + T('السلسلة', 'Streak', 'Sunod-sunod') + ': <b>' + daysLabel(o.streak) + '</b></span>'
+      + '<span>' + T('أطول سلسلة', 'Best streak', 'Pinakamahaba') + ': <b>' + daysLabel(o.bestStreak) + '</b></span>'
+      + '<span>' + T('الجلسات', 'Sessions', 'Sessions') + ': <b>' + arNum(o.sessions) + '</b></span>'
+      + '<span>' + T('الجولات', 'Rounds', 'Rounds') + ': <b>' + arNum(o.rounds) + '</b></span>'
+      + '<span>' + T('التحديات اليومية', 'Daily challenges', 'Hamong araw') + ': <b>' + arNum(o.dailyCount) + '</b></span>'
+      + '<span>' + T('نقاط التحدي', 'Challenge points', 'Puntos') + ': <b>' + arNum(o.dailyPoints) + '</b></span>'
+      + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('الشارات', 'Badges', 'Mga badge') + ' · ' + iso(arNum(Object.keys(o.badges).length) + '/' + arNum(BADGES.length)) + '</div>' + rows + '</div>'
+      + '<button class="kzp-btn ghost" data-kzps="close">' + T('رجوع', 'Back', 'Bumalik') + '</button>'
+      + '</div>';
+    ov3.addEventListener('click', function (e) {
+      var el = e.target, guard = 0;
+      while (el && el !== ov3 && guard++ < 8) {
+        if (el.getAttribute && el.getAttribute('data-kzps') === 'close') {
+          try { ov3.parentNode.removeChild(ov3); } catch (e2) {}
+          return;
+        }
+        el = el.parentNode;
+      }
+    });
+    document.body.appendChild(ov3);
+  }
 
   /* ---------------- إضافة كلمات المستخدم ---------------- */
   function wordsOverlay() {
@@ -1199,6 +1447,7 @@
   window.KZP = {
     open: open, arNum: arNum, close: close, onBack: onBack, version: VERSION, pack: EGY,
     drawCard: drawCard, snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack, T: T, lang: curLang,
+    dailyPair: dailyPair, stats: stLoad, badges: BADGES,
     onAppPause: function () { if (musicEl) { try { musicEl.pause(); } catch (e) {} } },
     onAppResume: function () { if (!musicMuted) tryPlayMusic(); },
     muted: function () { return musicMuted; },
