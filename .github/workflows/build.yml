@@ -1,0 +1,71 @@
+name: Build Kazzab APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+env:
+  VERSION_NAME: "1.0.0"
+  VERSION_CODE: "1"
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Android SDK check
+        run: |
+          SDK="${ANDROID_HOME:-/usr/local/lib/android/sdk}"
+          echo "ANDROID_HOME=$SDK" >> "$GITHUB_ENV"
+          echo "build-tools: $(ls "$SDK/build-tools" | tr '\n' ' ')"
+          echo "platforms: $(ls "$SDK/platforms" | tr '\n' ' ')"
+          if [ ! -d "$SDK/platforms/android-35" ]; then
+            yes | "$SDK/cmdline-tools/latest/bin/sdkmanager" "platforms;android-35" > /dev/null || true
+          fi
+
+      - name: bundletool
+        run: |
+          curl -sSL -o "$RUNNER_TEMP/bundletool.jar" \
+            https://github.com/google/bundletool/releases/download/1.18.3/bundletool-all-1.18.3.jar
+
+      - name: Build signed APK + AAB
+        env:
+          KZ_SIGNING_JSON: ${{ secrets.KZ_SIGNING_JSON }}
+          BUNDLETOOL_JAR: ${{ runner.temp }}/bundletool.jar
+        run: bash build.sh
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kazzab-apk
+          path: build/kazzab-*.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kazzab-aab
+          path: build/kazzab-*.aab
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION_NAME }}
+          name: "من الكذاب؟ — v${{ env.VERSION_NAME }}"
+          body: |
+            تطبيق أندرويد للعبة «من الكذاب؟» — نسخة أوفلاين كاملة.
+            - APK جاهز للتركيب (أندرويد ٥.٠ وأحدث، كل المعماريات).
+            - AAB للمتجر.
+          files: |
+            build/kazzab-1.0.0.apk
+            build/kazzab-1.0.0.aab
+
+      - name: Badging
+        run: head -8 build/badging.txt
