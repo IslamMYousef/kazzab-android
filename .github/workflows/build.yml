@@ -9,8 +9,8 @@ permissions:
   contents: write
 
 env:
-  VERSION_NAME: "1.0.1"
-  VERSION_CODE: "2"
+  VERSION_NAME: "1.1.0"
+  VERSION_CODE: "3"
 
 jobs:
   build:
@@ -58,14 +58,14 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION_NAME }}
-          name: "من الكذاب؟ — v${{ env.VERSION_NAME }}"
+          name: "من الكاذب؟ — v${{ env.VERSION_NAME }}"
           body: |
-            تطبيق أندرويد للعبة «من الكذاب؟» — نسخة أوفلاين كاملة.
+            تطبيق أندرويد للعبة «من الكاذب؟» — نسخة أوفلاين كاملة.
             - APK جاهز للتركيب (أندرويد ٥.٠ وأحدث، كل المعماريات).
             - AAB للمتجر.
           files: |
-            build/kazzab-1.0.1.apk
-            build/kazzab-1.0.1.aab
+            build/kazzab-1.1.0.apk
+            build/kazzab-1.1.0.aab
 
       - name: Badging
         run: head -8 build/badging.txt
