@@ -810,7 +810,9 @@
   function updateMusicBtn() {
     var b = document.getElementById('kzp-mbtn');
     if (!b) return;
-    b.textContent = musicMuted ? '\uD83D\uDD07' : '\uD83C\uDFB5';
+    b.innerHTML = musicMuted
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F0A21B" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h3l5 4V5L7 9H4z"/><path d="M17 9l4 6M21 9l-4 6"/></svg>'
+      : '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#F0A21B" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h3l5 4V5L7 9H4z"/><path d="M16 8.5a5 5 0 010 7"/><path d="M19 6a9 9 0 010 12"/></svg>';
     b.setAttribute('aria-label', musicMuted ? 'تشغيل الموسيقى' : 'إيقاف الموسيقى');
   }
 
