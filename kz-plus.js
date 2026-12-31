@@ -9,7 +9,7 @@
   'use strict';
   if (window.KZP) return;
 
-  var VERSION = '1.2.3';
+  var VERSION = '1.2.4';
   var FACE_URI = '__FACE_URI__';
   var LS = {
     get: function (k, d) { try { var v = localStorage.getItem('kzp_' + k); return v == null ? d : v; } catch (e) { return d; } },
@@ -213,6 +213,9 @@
     + '.kzp-btn.pri{background:linear-gradient(180deg,#F7B53C,#E0901A);color:#1A1410}'
     + '.kzp-btn.daily{background:linear-gradient(180deg,#3A2A12,#2A2013);border:1px solid #4A3A20;color:#F7C25A;font-size:15px}'
     + '.kzp-btn.done{background:#241E17;border:1px solid #352C21;color:#8C8073}'
+    + '.kzp-topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}'
+    + '.kzp-mini{background:#1B1712;border:1px solid #2C251C;color:#C9BFB2;border-radius:10px;'
+    + 'padding:7px 14px;font-size:13px;cursor:pointer;font-family:inherit}'
     + '.kzp-stat{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:#C9BFB2}'
     + '.kzp-stat b{color:#F0A21B}'
     + '.kzp-badge-row{display:flex;align-items:center;gap:10px;background:#1B1712;border:1px solid #2C251C;'
@@ -490,13 +493,13 @@
     });
     return got;
   }
-  function stAfterSession(rounds, daily, caught) {
+  function stAfterSession(rounds, daily, caught, award) {
     var o = stLoad();
     stTouch(o);
     if (caught) o.catches += 1;
     if (daily) {
       o.dailyCount += 1;
-      o.dailyPoints += (caught ? 2 : 0);
+      o.dailyPoints += Math.max(0, Number(award) || 0);
       o.dailyLast = dayKey();
     } else {
       o.sessions += 1;
@@ -549,6 +552,7 @@
       return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? arNum(n) + T(' ثانية', 's', 's') : T('بدون مؤقّت', 'No timer', 'Walang timer')) + '</button>';
     }).join('');
     return ''
+      + '<div class="kzp-topbar"><span></span><button class="kzp-mini" data-kzp="settings">' + T('الإعدادات', 'Settings', 'Mga setting') + '</button></div>'
       + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> '
       + T('لعب محلي — جهاز واحد', 'Local Play — One Device', 'Lokal na Laro — Isang Device') + '</div>'
       + '<p class="kzp-sub">' + T(
@@ -578,7 +582,6 @@
       + '<button class="kzp-btn" data-kzp="bt">لعب محلي — بلوتوث (بدون إنترنت)</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>'
       + '<button class="kzp-btn ghost" data-kzp="words">' + T('أضف كلماتك', 'Add your own words', 'Magdagdag ng salita') + '</button>'
-      + '<button class="kzp-btn ghost" data-kzp="lang">' + T('اللغة', 'Language', 'Wika') + '</button>'
       + '<div class="kzp-foot">' + T('الإصدار', 'Version', 'Bersyon') + ' ' + arNum(VERSION) + '</div>';
   }
 
@@ -711,11 +714,12 @@
             : T('نجح الكاذب في الإفلات.', 'The liar got away.', 'Nakalusot ang sinungaling.')) + '</p>'
         + '<div class="kzp-card"><div class="kzp-lbl">' + T('نتيجة التحدي', 'Challenge result', 'Resulta') + '</div>'
         + '<div class="kzp-stat">'
-        + '<span>' + T('نقاط هذه الجولة', 'This round', 'Ngayong round') + ': <b>' + arNum(won ? 2 : 0) + '</b></span>'
+        + '<span>' + T('نقاط هذه الجولة', 'This round', 'Ngayong round') + ': <b>' + arNum(S.dailyAward || 0) + '</b></span>'
         + '<span>' + T('إجمالي نقاط التحدي', 'Total', 'Kabuuan') + ': <b>' + arNum(st.dailyPoints) + '</b></span>'
         + '<span>' + T('السلسلة', 'Streak', 'Sunod-sunod') + ': <b>' + daysLabel(st.streak) + '</b></span>'
         + '<span>' + T('تحديات مكتملة', 'Challenges done', 'Tapos na') + ': <b>' + arNum(st.dailyCount) + '</b></span>'
         + '</div></div>'
+        + '<p class="kzp-sub" style="margin-top:-4px">' + T('نقاط الجولة = مجموع نقط اللاعبين في الجدول.', 'Round points = the sum of the players\' points below.', 'Ang puntos = kabuuan ng puntos sa ibaba.') + '</p>'
         + '<div class="kzp-list">' + rows + '</div>'
         + (S.newBadges && S.newBadges.length ? '<p class="kzp-sub">' + T('شارات جديدة', 'New badges', 'Bagong badge') + ': <b>' + esc(S.newBadges.map(function (b) { return b.name; }).join(' · ')) + '</b></p>' : '')
         + '<button class="kzp-btn pri" data-kzp="card">' + T('مشاركة البطاقة كصورة', 'Share result card', 'Ibahagi ang card') + '</button>'
@@ -849,7 +853,11 @@
   function nextRound() {
     if (S.round + 1 >= S.totalRounds) {
       S.phase = 'final';
-      try { S.newBadges = stAfterSession(S.totalRounds, !!S.cfg.daily, !!S.caught); } catch (e) {}
+      try {
+        var award = (S.cfg.daily && S.caught) ? Math.max(0, S.players.length - 1) : 0;
+        S.dailyAward = award;
+        S.newBadges = stAfterSession(S.totalRounds, !!S.cfg.daily, !!S.caught, award);
+      } catch (e) {}
       try { announceBadges(S.newBadges); } catch (e) {}
       stopTimer();
       SND.win();
@@ -953,11 +961,11 @@
         break;
       }
       case 'badges': statsOverlay(); break;
+      case 'settings': settingsOverlay(); break;
       case 'bt':
         if (window.KZBTUI) { window.KZBTUI.open(); }
         else { try { window.KZApp && window.KZApp.toast('ميزة البلوتوث متاحة داخل تطبيق أندرويد فقط.'); } catch (e) {} }
         break;
-      case 'lang': if (window.KZLANG) window.KZLANG.open(); break;
       case 'words': wordsOverlay(); break;
       case 'card': shareCard(); break;
       case 'share': shareGame(); break;
@@ -992,6 +1000,37 @@
     } catch (e) {}
   }
 
+
+  /* ---------------- الإعدادات ---------------- */
+  function settingsOverlay() {
+    var cur = (window.KZLANG && window.KZLANG.cur) ? window.KZLANG.cur() : 'ar';
+    var opts = [['ar', 'عربي'], ['en', 'English'], ['ph', 'Filipino']];
+    var chips = opts.map(function (o) {
+      return '<button class="kzp-chip' + (cur === o[0] ? ' on' : '') + '" data-kzpg="' + o[0] + '">' + esc(o[1]) + '</button>';
+    }).join('');
+    var ov4 = document.createElement('div');
+    ov4.className = 'kzp-ov';
+    ov4.id = 'kzp-settings';
+    ov4.setAttribute('dir', 'rtl');
+    ov4.innerHTML = '<div class="kzp-wrap">'
+      + '<div class="kzp-h1">' + T('الإعدادات', 'Settings', 'Mga setting') + '</div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">' + T('اللغة', 'Language', 'Wika') + '</div>'
+      + '<div class="kzp-chips">' + chips + '</div></div>'
+      + '<button class="kzp-btn ghost" data-kzpg="close">' + T('رجوع', 'Back', 'Bumalik') + '</button>'
+      + '</div>';
+    ov4.addEventListener('click', function (e) {
+      var el = e.target, guard = 0;
+      while (el && el !== ov4 && guard++ < 8) {
+        var a = el.getAttribute && el.getAttribute('data-kzpg');
+        if (a === 'close') { try { ov4.parentNode.removeChild(ov4); } catch (e2) {} return; }
+        if (a) {
+          if (window.KZLANG && window.KZLANG.set) { window.KZLANG.set(a); return; }
+        }
+        el = el.parentNode;
+      }
+    });
+    document.body.appendChild(ov4);
+  }
 
   /* ---------------- شاشة السلسلة والشارات ---------------- */
   function statsOverlay() {
