@@ -33,6 +33,8 @@
     + 'box-shadow:0 3px 10px rgba(0,0,0,.45);border:1px solid rgba(255,255,255,.12)}'
     + '.kzl-name{font-size:17px;font-weight:800;color:#F5EFE6}'
     + '.kzl-card.on .kzl-name{color:#F0A21B}'
+    + '.kzl-quick{width:100%;max-width:420px;background:transparent;border:1px solid #3A3126;color:#C9BFB2;'
+    + 'border-radius:14px;padding:13px;font-size:14px;font-weight:700;font-family:inherit;cursor:pointer}'
     + '.f-eg{background:linear-gradient(#CE1126 0 33.3%,#F5F1E6 33.3% 66.6%,#12100E 66.6% 100%)}'
     + '.f-us{background:repeating-linear-gradient(#B22234 0 4px,#F5F1E6 4px 8px)}'
     + '.f-us i{position:absolute;left:0;top:0;width:42%;height:54%;background:#3C3B6E}'
@@ -67,11 +69,20 @@
           return '<button class="kzl-card' + (cur() === l.id ? ' on' : '') + '" data-kzl="' + l.id + '">'
             + '<span class="kzl-flag ' + l.cls + '"><i></i></span>'
             + '<span class="kzl-name">' + l.name + '</span></button>';
-        }).join('') + '</div>';
+        }).join('') + '</div>'
+      + '<button class="kzl-quick" data-kzlq="1">جولة سريعة — جولة واحدة · ٣ دقائق / Quick round / Mabilis na round</button>';
     ov.addEventListener('click', function (e) {
       var el = e.target, guard = 0;
-      while (el && el !== ov && guard++ < 6) {
+      while (el && el !== ov && guard++ < 8) {
         if (el.getAttribute && el.getAttribute('data-kzl')) { set(el.getAttribute('data-kzl')); return; }
+        if (el.getAttribute && el.getAttribute('data-kzlq')) {
+          try {
+            if (!has()) localStorage.setItem(KEY, 'ar');
+            localStorage.setItem('kzp_quick', '1');
+          } catch (e2) {}
+          try { location.reload(); } catch (e3) {}
+          return;
+        }
         el = el.parentNode;
       }
     });

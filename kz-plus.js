@@ -121,6 +121,12 @@
     ['Basketball', 'Volleyball'], ['Sipa', 'Patintera'], ['Cellphone', 'Laptop'], ['Sapatos', 'Tsinelas'],
     ['Pera', 'Barya'], ['Sahod', 'Baon'], ['Trabaho', 'Pahinga'], ['Umaga', 'Gabi']
   ];
+  function loadCustom() {
+    try { return JSON.parse(localStorage.getItem('kzp_custom') || '[]') || []; } catch (e) { return []; }
+  }
+  function saveCustom(list) {
+    try { localStorage.setItem('kzp_custom', JSON.stringify(list)); } catch (e) {}
+  }
   function registerPack() {
     try {
       if (!window.PACKS) return;
@@ -129,6 +135,10 @@
         premium: false,
         pairs: EGY.map(function (p) { return [p[0], p[1]]; })
       };
+      var mine = loadCustom();
+      if (mine.length >= 3) {
+        window.PACKS.mine = { name: 'كلماتي', premium: false, pairs: mine };
+      }
       window.PACKS['ph-sahra'] = {
         name: 'Filipino',
         premium: false,
@@ -252,6 +262,7 @@
     var langOf = function (id, nm) {
       if (id === 'sahra') return 'ar';
       if (id === 'ph-sahra') return 'ph';
+      if (id === 'mine') return lang;
       if (/^(en|ph)-/.test(id)) return id.slice(0, 2);
       if (/[\u0600-\u06FF]/.test(nm)) return 'ar';
       return 'en';
@@ -264,6 +275,7 @@
       out.push({ id: id, name: nm, n: p.pairs.length });
     });
     var firstId = lang === 'ar' ? 'sahra' : (lang === 'ph' ? 'ph-sahra' : null);
+    if (window.PACKS && window.PACKS.mine) firstId = 'mine';
     out.sort(function (a, b) {
       if (a.id === firstId) return -1;
       if (b.id === firstId) return 1;
@@ -340,6 +352,7 @@
       + '<button class="kzp-btn pri" data-kzp="start">بدء اللعبة</button>'
       + '<button class="kzp-btn" data-kzp="bt">📶 لعب محلي — بلوتوث (بدون إنترنت)</button>'
       + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>'
+      + '<button class="kzp-btn ghost" data-kzp="words">' + T('أضف كلماتك', 'Add your own words', 'Magdagdag ng salita') + '</button>'
       + '<button class="kzp-btn ghost" data-kzp="lang">' + T('اللغة', 'Language', 'Wika') + '</button>'
       + '<div class="kzp-foot">' + T('الإصدار', 'Version', 'Bersyon') + ' ' + VERSION + '</div>';
   }
@@ -667,6 +680,7 @@
         else { try { window.KZApp && window.KZApp.toast('ميزة البلوتوث متاحة داخل تطبيق أندرويد فقط.'); } catch (e) {} }
         break;
       case 'lang': if (window.KZLANG) window.KZLANG.open(); break;
+      case 'words': wordsOverlay(); break;
       case 'share': shareGame(); break;
       case 'close': close(); break;
     }
@@ -697,6 +711,51 @@
       if (navigator.share) { navigator.share({ title: 'من الكاذب؟', text: txt }).catch(function () {}); return; }
       if (navigator.clipboard) navigator.clipboard.writeText(txt);
     } catch (e) {}
+  }
+
+
+  /* ---------------- إضافة كلمات المستخدم ---------------- */
+  function wordsOverlay() {
+    var cur = loadCustom();
+    var txt = cur.map(function (p) { return p[0] + '، ' + p[1]; }).join('\n');
+    var ov2 = document.createElement('div');
+    ov2.className = 'kzp-ov';
+    ov2.id = 'kzp-words';
+    ov2.setAttribute('dir', 'rtl');
+    ov2.innerHTML = '<div class="kzp-wrap">'
+      + '<div class="kzp-h1">' + T('أضف كلماتك', 'Add your own words', 'Magdagdag ng salita') + '</div>'
+      + '<p class="kzp-sub">' + T('كل سطر فيه كلمتين مفصولتين بفاصلة: الكلمة المشتركة، وكلمة الكاذب.', 'One pair per line, separated by a comma: the shared word, then the liar word.', 'Isang pares kada linya, paghiwalayin ng kuwit: ang salitang para sa lahat, at ang salita ng sinungaling.') + '</p>'
+      + '<textarea class="kzp-in" id="kzp-words-ta" rows="10" style="min-height:200px">' + esc(txt) + '</textarea>'
+      + '<button class="kzp-btn pri" data-kzpw="save">' + T('حفظ', 'Save', 'I-save') + '</button>'
+      + '<button class="kzp-btn ghost" data-kzpw="close">' + T('إلغاء', 'Cancel', 'Kanselahin') + '</button>'
+      + '</div>';
+    ov2.addEventListener('click', function (e) {
+      var el = e.target, guard = 0;
+      while (el && el !== ov2 && guard++ < 8) {
+        var a = el.getAttribute && el.getAttribute('data-kzpw');
+        if (a === 'save') {
+          var ta = document.getElementById('kzp-words-ta');
+          var out = [];
+          String(ta ? ta.value : '').split('\n').forEach(function (line) {
+            var parts = line.split(/[،,]/);
+            if (parts.length < 2) return;
+            var a1 = parts[0].trim(), b1 = parts[1].trim();
+            if (a1 && b1) out.push([a1, b1]);
+          });
+          saveCustom(out);
+          if (window.PACKS) {
+            if (out.length >= 3) window.PACKS.mine = { name: 'كلماتي', premium: false, pairs: out };
+            else delete window.PACKS.mine;
+          }
+          try { ov2.parentNode.removeChild(ov2); } catch (e2) {}
+          if (S && S.phase === 'setup') draw();
+          return;
+        }
+        if (a === 'close') { try { ov2.parentNode.removeChild(ov2); } catch (e3) {} return; }
+        el = el.parentNode;
+      }
+    });
+    document.body.appendChild(ov2);
   }
 
   function open() {
@@ -897,6 +956,20 @@
     }, true);
   }
 
+  function quickPlayIfAsked() {
+    var want = '';
+    try { want = localStorage.getItem('kzp_quick') || ''; } catch (e) {}
+    if (want !== '1') return;
+    try { localStorage.removeItem('kzp_quick'); } catch (e) {}
+    CFG.count = 4; CFG.rounds = 1; CFG.turn = 60;
+    setTimeout(function () {
+      open();
+      S = newGame({ count: CFG.count, rounds: CFG.rounds, turn: CFG.turn, pack: CFG.pack });
+      SND.whoosh();
+      startRound();
+    }, 400);
+  }
+
   function init() {
     registerPack();
     injectCSS();
@@ -904,6 +977,7 @@
     interceptOnlineButtons();
     scheduleSwap();
     initMusic();
+    quickPlayIfAsked();
     try {
       var mo = new MutationObserver(function () { injectEntry(); scheduleSwap(); });
       mo.observe(document.body, { childList: true, subtree: true });
