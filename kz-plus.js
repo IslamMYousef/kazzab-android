@@ -529,14 +529,14 @@
       + '</div>'
       + '<div class="kzp-card">' + lines.map(function (l) { return '<div class="kzp-sub" style="font-size:15px;color:#E8DFD2">' + l + '</div>'; }).join('') + '</div>'
       + '<div class="kzp-list">' + scoreRows + '</div>'
-      + '<button class="kzp-btn pri" data-kzp="next">' + (S.round + 1 >= S.totalRounds ? 'عرض النتائج' : 'الالجولة التالية') + '</button>';
+      + '<button class="kzp-btn pri" data-kzp="next">' + (S.round + 1 >= S.totalRounds ? 'عرض النتائج' : 'الجولة التالية') + '</button>';
   }
 
   /* ---------------- الشاشة النهائية ---------------- */
   function finalHTML() {
     var rank = S.players.slice().sort(function (a, b) { return b.score - a.score; });
     var rows = rank.map(function (p, i) {
-      return '<div class="kzp-row"><span class="kzp-medal rank-' + (i + 1) + '">' + (i + 1) + '</span>'
+      return '<div class="kzp-row"><span class="kzp-medal rank-' + (i + 1) + '">' + arNum(i + 1) + '</span>'
         + '<span class="n" style="flex:1">' + esc(p.name) + '</span>'
         + '<span class="c" style="text-align:left">' + arNum(p.score) + ' نقطة</span></div>';
     }).join('');
@@ -544,7 +544,11 @@
     return ''
       + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
       + '<div class="kzp-h1">🏆 انتهت الجلسة</div>'
-      + '<p class="kzp-sub">أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + arNum(best.score) + ' نقاط.</p>'
+      + '<p class="kzp-sub">' + (function () {
+          var tops = rank.filter(function (p) { return p.score === best.score; });
+          if (tops.length > 1) return T('تعادل: ', 'Tie: ', 'Tabla: ') + '<b>' + tops.map(function (p) { return esc(p.name); }).join(' و ') + '</b> — ' + arNum(best.score) + ' نقاط.';
+          return 'أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + arNum(best.score) + ' نقاط.';
+        })() + '</p>'
       + '<div class="kzp-list">' + rows + '</div>'
       + '<button class="kzp-btn pri" data-kzp="again">جلسة جديدة</button>'
       + '<button class="kzp-btn" data-kzp="card">' + T('مشاركة البطاقة كصورة', 'Share result card', 'Ibahagi ang card') + '</button>'
@@ -854,9 +858,17 @@
 
     var rank = S.players.slice().sort(function (a, b) { return b.score - a.score; });
     var best = rank[0];
+    var topScore = best ? best.score : 0;
+    var tops = rank.filter(function (p) { return p.score === topScore; });
+    var bestLine;
+    if (tops.length > 1) {
+      bestLine = T('تعادل: ', 'Tie: ', 'Tabla: ') + tops.map(function (p) { return p.name; }).join(T(' و ', ' & ', ' at '));
+    } else {
+      bestLine = T('أفضل كاذب: ', 'Best liar: ', 'Pinakamahusay: ') + (best ? best.name : '');
+    }
     c.fillStyle = '#F5EFE6';
-    c.font = '800 44px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
-    c.fillText(T('أفضل كاذب: ', 'Best liar: ', 'Pinakamahusay: ') + (best ? best.name : ''), W / 2, 400);
+    c.font = '800 ' + (bestLine.length > 30 ? 36 : 44) + 'px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    c.fillText(bestLine, W / 2, 400);
 
     /* صورة الشخص المقنّع */
     try {
@@ -881,7 +893,7 @@
       c.textAlign = 'right';
       c.fillStyle = i === 0 ? '#F0A21B' : '#F5EFE6';
       c.font = '800 38px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
-      c.fillText((i + 1) + '. ' + p.name, W - 150, y + rowH / 2 + 6);
+      c.fillText((curLang() === 'ar' ? arNum(i + 1) : String(i + 1)) + '. ' + p.name, W - 150, y + rowH / 2 + 6);
       c.textAlign = 'left';
       c.fillStyle = '#C9BFB2';
       c.font = '700 34px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
@@ -889,11 +901,34 @@
       c.textAlign = 'center';
     });
 
-    c.fillStyle = '#6E645A';
-    c.font = '600 26px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    /* سطرين في المساحة الفاضية: عدد الجولات + الكلمة الأساسية */
     var packName = '';
     try { packName = (window.PACKS && window.PACKS[S.cfg.pack] && window.PACKS[S.cfg.pack].name) || ''; } catch (e) {}
-    c.fillText(packName + ' · kazzab', W / 2, H - 70);
+    var roundsTxt = T('الجولات: ', 'Rounds: ', 'Mga round: ') + arNum(S.round + 1) + T(' من ', ' of ', ' sa ') + arNum(S.totalRounds);
+    var baseTxt = T('الكلمة الأساسية: ', 'Base word: ', 'Pangunahing salita: ') + ((S.pair && S.pair[0]) || '');
+    var rowsEnd = top + rank.length * rowH - 16;
+    var gap = (H - 120) - rowsEnd;
+    c.textAlign = 'center';
+    if (gap >= 120) {
+      c.fillStyle = 'rgba(240,162,27,.28)';
+      c.fillRect(W / 2 - 90, rowsEnd + 34, 180, 3);
+      c.fillStyle = '#C9BFB2';
+      c.font = '700 30px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+      c.fillText(roundsTxt, W / 2, rowsEnd + 92);
+      c.fillStyle = '#F5EFE6';
+      c.font = '800 34px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+      c.fillText(baseTxt, W / 2, rowsEnd + 146);
+    } else {
+      c.fillStyle = '#C9BFB2';
+      c.font = '700 26px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+      c.fillText(roundsTxt + ' · ' + baseTxt, W / 2, rowsEnd + 52);
+    }
+
+    c.textAlign = 'center';
+    c.fillStyle = '#6E645A';
+    c.font = '600 26px system-ui, -apple-system, "Segoe UI", Tahoma, sans-serif';
+    var foot = T('من الكاذب؟', 'Who is the Liar?', 'Sino ang Sinungaling?') + (packName ? ' · ' + T('مجموعة ', 'Group ', 'Grupo ') + packName : '');
+    c.fillText(foot, W / 2, H - 70);
     return cv;
   }
 
