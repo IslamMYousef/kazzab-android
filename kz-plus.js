@@ -1,7 +1,7 @@
 /* ============================================================
-   «من الكذاب؟» — طبقة الطعم الجديد (kz-plus)
+   «من الكاذب؟» — طبقة الطعم الجديد (kz-plus)
    - طاولة أوفلاين: تمرير الموبايل بين اللاعبين، من غير نت خالص
-   - حزمة «سهرة مصرية» جديدة
+   - حزمة «مصرية» جديدة
    - أصوات متولّدة من المتصفح (Web Audio) — تشتغل أوفلاين
    - عدّاد وقت لكل تلميح + اهتزاز + نتيجة نهائية وترتيب
    ============================================================ */
@@ -77,7 +77,7 @@
     } catch (e) {}
   }
 
-  /* ---------------- حزمة «سهرة مصرية» ---------------- */
+  /* ---------------- حزمة «مصرية» ---------------- */
   var EGY = [
     ['فول', 'طعمية'], ['كشري', 'مكرونة بالبشاميل'], ['محشي', 'ورق عنب'],
     ['ملوخية', 'سبانخ'], ['بامية', 'فاصوليا'], ['فتة', 'رقاق'],
@@ -106,7 +106,7 @@
     try {
       if (!window.PACKS) return;
       window.PACKS.sahra = {
-        name: 'سهرة مصرية',
+        name: 'مصرية',
         premium: false,
         pairs: EGY.map(function (p) { return [p[0], p[1]]; })
       };
@@ -176,7 +176,11 @@
     + '.kzp-foot{font-size:11px;color:#6E645A;text-align:center;padding-top:6px}'
     + '.kzp-emoji-face{display:inline-block;width:1.15em;height:1.15em;border-radius:50%;'
     + 'vertical-align:-0.22em;object-fit:cover;box-shadow:0 0 0 1.5px #F0A21B;margin:0 2px}'
-    + '.kzp-facebtn{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #F0A21B}';
+    + '.kzp-facebtn{width:26px;height:26px;border-radius:50%;box-shadow:0 0 0 2px #F0A21B}'
+    + '.kzp-mbtn{position:fixed;left:12px;bottom:14px;width:42px;height:42px;border-radius:50%;'
+    + 'background:rgba(27,23,18,.92);border:1px solid #4A3A20;color:#F0A21B;font-size:18px;'
+    + 'display:flex;align-items:center;justify-content:center;z-index:2147483100;cursor:pointer;'
+    + 'box-shadow:0 4px 14px rgba(0,0,0,.45);user-select:none}';
 
   function injectCSS() {
     if (document.getElementById('kzp-css')) return;
@@ -225,9 +229,9 @@
     return out;
   }
   function defNames(n) {
-    var base = ['لاعيب ١', 'لاعيب ٢', 'لاعيب ٣', 'لاعيب ٤', 'لاعيب ٥', 'لاعيب ٦', 'لاعيب ٧', 'لاعيب ٨', 'لاعيب ٩', 'لاعيب ١٠'];
+    var base = ['اللاعب ١', 'اللاعب ٢', 'اللاعب ٣', 'اللاعب ٤', 'اللاعب ٥', 'اللاعب ٦', 'اللاعب ٧', 'اللاعب ٨', 'اللاعب ٩', 'اللاعب ١٠'];
     var a = [];
-    for (var i = 0; i < n; i++) a.push({ name: base[i] || ('لاعيب ' + (i + 1)), score: 0 });
+    for (var i = 0; i < n; i++) a.push({ name: base[i] || ('اللاعب ' + (i + 1)), score: 0 });
     return a;
   }
   function newGame(cfg) {
@@ -276,30 +280,31 @@
       return '<button class="kzp-chip' + (CFG.rounds === n ? ' on' : '') + '" data-kzp="rounds" data-arg="' + n + '">' + n + ' جولات</button>';
     }).join('');
     var turnChips = [30, 45, 60, 0].map(function (n) {
-      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? n + ' ثانية' : 'من غير وقت') + '</button>';
+      return '<button class="kzp-chip' + (CFG.turn === n ? ' on' : '') + '" data-kzp="turn" data-arg="' + n + '">' + (n ? n + ' ثانية' : 'بدون مؤقّت') + '</button>';
     }).join('');
     return ''
-      + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> طاولة الأوفلاين</div>'
-      + '<p class="kzp-sub">كل اللاعبين على نفس الموبايل، من غير نت ولا كود. الموبايل بيتسلّم من واحد للتاني، وكل واحد بيشوف كلمته لوحده — كلمة للكل وكلمة لواحد بس.</p>'
+      + '<div class="kzp-h1"><img class="kzp-facebtn" src="' + FACE_URI + '" alt=""> لعب محلي — جهاز واحد</div>'
+      + '<p class="kzp-sub">يجتمع اللاعبون على جهاز واحد دون إنترنت أو رمز غرفة. يُمرَّر الجهاز بين اللاعبين، ويرى كل لاعب كلمته على حدة: كلمة مشتركة للجميع وكلمة مختلفة للكاذب.</p>'
       + '<div class="kzp-card"><div class="kzp-lbl">عدد اللاعبين</div><div class="kzp-chips">' + countChips + '</div></div>'
-      + '<div class="kzp-card"><div class="kzp-lbl">الحزمة</div><div class="kzp-chips">' + packChips + '</div></div>'
+      + '<div class="kzp-card"><div class="kzp-lbl">مجموعة الكلمات</div><div class="kzp-chips">' + packChips + '</div></div>'
       + '<div class="kzp-card"><div class="kzp-lbl">عدد الجولات</div><div class="kzp-chips">' + roundChips + '</div></div>'
-      + '<div class="kzp-card"><div class="kzp-lbl">وقت التلميح لكل لاعب</div><div class="kzp-chips">' + turnChips + '</div></div>'
-      + '<button class="kzp-btn pri" data-kzp="start">يلا نبدأ</button>'
-      + '<button class="kzp-btn ghost" data-kzp="close">رجوع للعبة</button>'
-      + '<div class="kzp-foot">الطعم الجديد · نسخة ' + VERSION + '</div>';
+      + '<div class="kzp-card"><div class="kzp-lbl">مدة التلميح لكل لاعب</div><div class="kzp-chips">' + turnChips + '</div></div>'
+      + '<button class="kzp-btn pri" data-kzp="start">بدء اللعبة</button>'
+      + '<button class="kzp-btn" data-kzp="bt">📶 لعب محلي — بلوتوث (بدون إنترنت)</button>'
+      + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>'
+      + '<div class="kzp-foot">الإصدار ' + VERSION + '</div>';
   }
 
   /* ---------------- شاشة تسليم الموبايل ---------------- */
   function handHTML() {
     var p = S.players[S.hand];
     return ''
-      + '<div class="kzp-badge">جولة ' + (S.round + 1) + ' من ' + S.totalRounds + '</div>'
+      + '<div class="kzp-badge">الجولة ' + (S.round + 1) + ' من ' + S.totalRounds + '</div>'
       + '<div class="kzp-card" style="text-align:center;gap:16px;padding:26px 16px">'
       + '<div style="font-size:44px">📱</div>'
-      + '<div class="kzp-sub">سلّم الموبايل لـ</div>'
+      + '<div class="kzp-sub">سلّم الجهاز إلى</div>'
       + '<div class="kzp-big">' + esc(p.name) + '</div>'
-      + '<div class="kzp-sub">ومتخليش حد تاني يبص على الشاشة</div>'
+      + '<div class="kzp-sub">تأكد أن لا أحد يرى الشاشة</div>'
       + '</div>'
       + '<button class="kzp-btn pri" data-kzp="iam">أنا ' + esc(p.name) + '</button>'
       + '<div class="kzp-sub" style="text-align:center">' + (S.hand + 1) + ' / ' + S.players.length + '</div>';
@@ -312,15 +317,15 @@
     var word = isKazab ? S.pair[1] : S.pair[0];
     var inner = S.showWord
       ? '<div class="kzp-word">' + esc(word) + '</div>'
-      : '<div class="kzp-hidden" data-kzp="show">اضغط عشان تشوف كلمتك</div>';
+      : '<div class="kzp-hidden" data-kzp="show">اضغط لعرض كلمتك</div>';
     return ''
-      + '<div class="kzp-badge">' + esc(p.name) + ' · جولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-badge">' + esc(p.name) + ' · الجولة ' + (S.round + 1) + '</div>'
       + inner
       + '<p class="kzp-sub">' + (S.showWord
-        ? 'خد بالك من كلمتك كويس، وحدّد تلميح قصير يوصّلها من غير ما تقولها.'
-        : 'الكلمة سرية. متوريهاش لحد.') + '</p>'
+        ? 'احفظ كلمتك جيدًا، وقدّم تلميحًا قصيرًا يصفها دون ذكرها.'
+        : 'الكلمة سرّية. لا تعرضها على أحد.') + '</p>'
       + '<button class="kzp-btn ' + (S.showWord ? 'pri' : 'ghost') + '" data-kzp="' + (S.showWord ? 'gotit' : 'show') + '">'
-      + (S.showWord ? 'فهمت، خبّيها' : 'وريني الكلمة') + '</button>';
+      + (S.showWord ? 'تم — إخفاء' : 'عرض الكلمة') + '</button>';
   }
 
   /* ---------------- شاشة التلميح ---------------- */
@@ -339,11 +344,11 @@
     var p = S.players[pi];
     return ''
       + '<div class="kzp-badge">دور ' + esc(p.name) + ' · ' + (S.turn + 1) + '/' + S.players.length + '</div>'
-      + '<div class="kzp-big" style="text-align:center">قول تلميح واحد عن كلمتك</div>'
+      + '<div class="kzp-big" style="text-align:center">قدّم تلميحًا واحدًا عن كلمتك</div>'
       + (S.cfg.turn ? '<div class="kzp-timer" id="kzp-clock">' + S.cfg.turn + '</div><div class="kzp-bar"><i id="kzp-bar"></i></div>' : '')
-      + '<input class="kzp-in" id="kzp-in" maxlength="60" placeholder="اكتب التلميح هنا…" autocomplete="off">'
-      + '<button class="kzp-btn pri" data-kzp="clue">قول التلميح</button>'
-      + '<button class="kzp-btn ghost" data-kzp="skip">مش عارف — عدّي</button>'
+      + '<input class="kzp-in" id="kzp-in" maxlength="60" placeholder="أدخل التلميح…" autocomplete="off">'
+      + '<button class="kzp-btn pri" data-kzp="clue">تأكيد التلميح</button>'
+      + '<button class="kzp-btn ghost" data-kzp="skip">تخطّي الدور</button>'
       + (S.turn > 0 ? '<div class="kzp-list">' + clueListHTML() + '</div>' : '');
   }
 
@@ -354,23 +359,23 @@
         + esc(p.name) + '</button>';
     }).join('');
     return ''
-      + '<div class="kzp-badge">التصويت · جولة ' + (S.round + 1) + '</div>'
-      + '<div class="kzp-big" style="text-align:center">مين الكذاب في رأيكم؟</div>'
+      + '<div class="kzp-badge">التصويت · الجولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-big" style="text-align:center">من هو الكاذب؟</div>'
       + '<div class="kzp-list">' + clueListHTML() + '</div>'
-      + '<div class="kzp-lbl">اضغطوا على اللي شاكين فيه</div>'
+      + '<div class="kzp-lbl">اختر اللاعب المشتبه به</div>'
       + '<div class="kzp-grid">' + grid + '</div>'
-      + '<button class="kzp-btn pri" data-kzp="vote" ' + (S.accused < 0 ? 'style="opacity:.4"' : '') + '>اتأكدنا</button>';
+      + '<button class="kzp-btn pri" data-kzp="vote" ' + (S.accused < 0 ? 'style="opacity:.4"' : '') + '>تأكيد التصويت</button>';
   }
 
   /* ---------------- شاشة تخمين الكذاب ---------------- */
   function guessHTML() {
     var p = S.players[S.kazab];
     return ''
-      + '<div class="kzp-badge">فرصة أخيرة للكذاب</div>'
-      + '<div class="kzp-big" style="text-align:center">' + esc(p.name) + '، خمّن الكلمة الصح</div>'
-      + '<p class="kzp-sub" style="text-align:center">لو عرفت الكلمة الحقيقية هتاخد نقط زيادة.</p>'
-      + '<input class="kzp-in" id="kzp-in" maxlength="40" placeholder="الكلمة اللي تفتكرها…" autocomplete="off">'
-      + '<button class="kzp-btn pri" data-kzp="guess">خلاص، خمّنت</button>'
+      + '<div class="kzp-badge">محاولة أخيرة للكاذب</div>'
+      + '<div class="kzp-big" style="text-align:center">' + esc(p.name) + '، خمّن الكلمة الأساسية</div>'
+      + '<p class="kzp-sub" style="text-align:center">إن أصبت الكلمة الأساسية تحصل على نقاط إضافية.</p>'
+      + '<input class="kzp-in" id="kzp-in" maxlength="40" placeholder="الكلمة المتوقّعة…" autocomplete="off">'
+      + '<button class="kzp-btn pri" data-kzp="guess">تأكيد التخمين</button>'
       + '<button class="kzp-btn ghost" data-kzp="guess-skip">عدّي</button>';
   }
 
@@ -380,23 +385,23 @@
     var acc = S.accused >= 0 ? S.players[S.accused] : null;
     var caught = S.caught;
     var lines = [];
-    if (caught) lines.push('الكذاب اتكشف! ' + esc(kz.name) + ' هو اللي كان معاه كلمة تانية.');
-    else lines.push('الكذاب عاش! ' + esc(kz.name) + ' ضحك عليكم' + (acc ? ' واتهمتوا ' + esc(acc.name) + ' غلط' : '') + '.');
-    if (S.guessOk === true) lines.push('وعرف الكلمة الصح كمان: ' + esc(S.pair[0]) + ' 🎯');
-    if (S.guessOk === false) lines.push('وغلط في التخمين: قال «' + esc(S.guess) + '».');
+    if (caught) lines.push('تم كشف الكاذب: ' + esc(kz.name) + ' كان يملك كلمة مختلفة.');
+    else lines.push('نجا الكاذب: ' + esc(kz.name) + ' وتم اتهام' + (acc ? ' واتهمتوا ' + esc(acc.name) + ' غلط' : '') + '.');
+    if (S.guessOk === true) lines.push('وأصاب الكلمة الأساسية أيضًا: ' + esc(S.pair[0]) + ' 🎯');
+    if (S.guessOk === false) lines.push('وأخطأ في التخمين: «' + esc(S.guess) + '».');
     var scoreRows = S.players.slice().sort(function (a, b) { return b.score - a.score; }).map(function (p, i) {
       return '<div class="kzp-row"><span class="n">' + esc(p.name) + '</span><span class="c" style="text-align:left">'
         + p.score + ' نقطة</span></div>';
     }).join('');
     return ''
-      + '<div class="kzp-badge">النتيجة · جولة ' + (S.round + 1) + '</div>'
+      + '<div class="kzp-badge">النتيجة · الجولة ' + (S.round + 1) + '</div>'
       + '<div class="kzp-card" style="gap:10px">'
-      + '<div class="kzp-lbl">الكلمة اللي كان معاها الكل</div><div class="kzp-word" style="font-size:26px;padding:14px">' + esc(S.pair[0]) + '</div>'
-      + '<div class="kzp-lbl">كلمة الكذاب</div><div class="kzp-word" style="font-size:26px;padding:14px;color:#FF9A6B">' + esc(S.pair[1]) + '</div>'
+      + '<div class="kzp-lbl">الكلمة الأساسية</div><div class="kzp-word" style="font-size:26px;padding:14px">' + esc(S.pair[0]) + '</div>'
+      + '<div class="kzp-lbl">كلمة الكاذب</div><div class="kzp-word" style="font-size:26px;padding:14px;color:#FF9A6B">' + esc(S.pair[1]) + '</div>'
       + '</div>'
       + '<div class="kzp-card">' + lines.map(function (l) { return '<div class="kzp-sub" style="font-size:15px;color:#E8DFD2">' + l + '</div>'; }).join('') + '</div>'
       + '<div class="kzp-list">' + scoreRows + '</div>'
-      + '<button class="kzp-btn pri" data-kzp="next">' + (S.round + 1 >= S.totalRounds ? 'شوف الفايز' : 'الجولة الجاية') + '</button>';
+      + '<button class="kzp-btn pri" data-kzp="next">' + (S.round + 1 >= S.totalRounds ? 'عرض النتائج' : 'الالجولة التالية') + '</button>';
   }
 
   /* ---------------- الشاشة النهائية ---------------- */
@@ -410,12 +415,12 @@
     var best = rank[0];
     return ''
       + '<div style="position:fixed;inset:0;pointer-events:none;overflow:hidden" id="kzp-conf"></div>'
-      + '<div class="kzp-h1">🏆 خلصنا السهرة</div>'
-      + '<p class="kzp-sub">أحلى كذاب فيكم: <b>' + esc(best.name) + '</b> بـ' + best.score + ' نقطة.</p>'
+      + '<div class="kzp-h1">🏆 انتهت الجلسة</div>'
+      + '<p class="kzp-sub">أفضل كاذب: <b>' + esc(best.name) + '</b> — ' + best.score + ' نقاط.</p>'
       + '<div class="kzp-list">' + rows + '</div>'
-      + '<button class="kzp-btn pri" data-kzp="again">العبوا تاني</button>'
-      + '<button class="kzp-btn ghost" data-kzp="share">شارك اللعبة مع أصحابك</button>'
-      + '<button class="kzp-btn ghost" data-kzp="close">رجوع للعبة</button>';
+      + '<button class="kzp-btn pri" data-kzp="again">جلسة جديدة</button>'
+      + '<button class="kzp-btn ghost" data-kzp="share">مشاركة اللعبة</button>'
+      + '<button class="kzp-btn ghost" data-kzp="close">رجوع</button>';
   }
 
   /* ---------------- المنطق ---------------- */
@@ -608,6 +613,10 @@
         SND.whoosh();
         startRound();
         break;
+      case 'bt':
+        if (window.KZBTUI) { window.KZBTUI.open(); }
+        else { try { window.KZApp && window.KZApp.toast('ميزة البلوتوث متاحة داخل تطبيق أندرويد فقط.'); } catch (e) {} }
+        break;
       case 'share': shareGame(); break;
       case 'close': close(); break;
     }
@@ -631,11 +640,11 @@
   }
 
   function shareGame() {
-    var txt = 'من الكذاب؟ — لعبة السهرة: كلمة للكل وكلمة لواحد بس 🎭\nhttps://kazzab.i1dev.workers.dev';
+    var txt = 'من الكاذب؟ — لعبة السهرة: كلمة للجميع وكلمة لواحد فقط 🎭\nhttps://kazzab.i1dev.workers.dev';
     SND.pop();
     try {
       if (window.KZApp && window.KZApp.share) { window.KZApp.share(txt); return; }
-      if (navigator.share) { navigator.share({ title: 'من الكذاب؟', text: txt }).catch(function () {}); return; }
+      if (navigator.share) { navigator.share({ title: 'من الكاذب؟', text: txt }).catch(function () {}); return; }
       if (navigator.clipboard) navigator.clipboard.writeText(txt);
     } catch (e) {}
   }
@@ -666,6 +675,9 @@
   }
 
   function onBack() {
+    if (window.KZBTUI && window.KZBTUI.onBack && document.querySelector('.kzp-ov') && !ov) {
+      if (window.KZBTUI.onBack()) return true;
+    }
     if (!ov) return false;
     if (S && S.phase !== 'setup' && S.phase !== 'final') {
       stopTimer();
@@ -687,8 +699,8 @@
       btn.id = 'kzp-entry';
       btn.className = 'kzp-entry';
       btn.innerHTML = '<img class="ic kzp-facebtn" src="' + FACE_URI + '" alt="">'
-        + '<span><b>طاولة أوفلاين — نفس الموبايل</b>'
-        + '<span>٣ لـ ١٠ لاعبين على جهاز واحد، من غير نت</span></span>';
+        + '<span><b>لعب محلي — جهاز واحد</b>'
+        + '<span>من ٣ إلى ١٠ لاعبين على جهاز واحد، بدون إنترنت</span></span>';
       btn.addEventListener('click', function (ev) {
         if (ev && ev.preventDefault) ev.preventDefault();
         open();
@@ -772,12 +784,74 @@
     }, 60);
   }
 
+
+  /* ---------------- مزيكا خلفية هادية ---------------- */
+  var musicEl = null;
+  var musicMuted = LS.get('muted', '0') === '1';
+
+  function tryPlayMusic() {
+    if (!musicEl || musicMuted) return;
+    try {
+      var p = musicEl.play();
+      if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
+
+  function setMuted(m) {
+    musicMuted = !!m;
+    LS.set('muted', musicMuted ? '1' : '0');
+    if (musicEl) {
+      if (musicMuted) { try { musicEl.pause(); } catch (e) {} }
+      else tryPlayMusic();
+    }
+    updateMusicBtn();
+  }
+
+  function updateMusicBtn() {
+    var b = document.getElementById('kzp-mbtn');
+    if (!b) return;
+    b.textContent = musicMuted ? '\uD83D\uDD07' : '\uD83C\uDFB5';
+    b.setAttribute('aria-label', musicMuted ? 'تشغيل الموسيقى' : 'إيقاف الموسيقى');
+  }
+
+  function initMusic() {
+    if (musicEl) return;
+    try {
+      musicEl = document.createElement('audio');
+      musicEl.id = 'kzp-music';
+      musicEl.src = 'music/ambient.ogg';
+      musicEl.loop = true;
+      musicEl.preload = 'auto';
+      musicEl.volume = 0.18;
+      document.body.appendChild(musicEl);
+    } catch (e) { musicEl = null; }
+
+    var b = document.getElementById('kzp-mbtn');
+    if (!b) {
+      b = document.createElement('div');
+      b.id = 'kzp-mbtn';
+      b.className = 'kzp-mbtn';
+      b.addEventListener('click', function (ev) {
+        if (ev && ev.stopPropagation) ev.stopPropagation();
+        setMuted(!musicMuted);
+      });
+      document.body.appendChild(b);
+    }
+    updateMusicBtn();
+    tryPlayMusic();
+    document.addEventListener('click', function once() {
+      tryPlayMusic();
+      document.removeEventListener('click', once);
+    }, true);
+  }
+
   function init() {
     registerPack();
     injectCSS();
     injectEntry();
     interceptOnlineButtons();
     scheduleSwap();
+    initMusic();
     try {
       var mo = new MutationObserver(function () { injectEntry(); scheduleSwap(); });
       mo.observe(document.body, { childList: true, subtree: true });
@@ -786,7 +860,14 @@
     }
   }
 
-  window.KZP = { open: open, close: close, onBack: onBack, version: VERSION, pack: EGY };
+  window.KZP = {
+    open: open, close: close, onBack: onBack, version: VERSION, pack: EGY,
+    snd: SND, face: FACE_URI, esc: esc, packs: packList, pickPack: pickPack,
+    onAppPause: function () { if (musicEl) { try { musicEl.pause(); } catch (e) {} } },
+    onAppResume: function () { if (!musicMuted) tryPlayMusic(); },
+    muted: function () { return musicMuted; },
+    setMuted: function (m) { setMuted(m); }
+  };
 
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
   else init();

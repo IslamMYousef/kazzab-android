@@ -8,6 +8,8 @@ import android.graphics.Color;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.view.View;
@@ -39,8 +41,12 @@ public class MainActivity extends Activity {
     private static final String BASE = "https://" + HOST + "/";
     private static final String ONLINE_URL = "https://kazzab.i1dev.workers.dev/";
 
+    private static final int REQ_BT = 4242;
+
     private WebView web;
     private Map<String, String> mime;
+    private BtLink bt;
+    private final Handler ui = new Handler(Looper.getMainLooper());
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -63,6 +69,16 @@ public class MainActivity extends Activity {
         mime.put("woff2", "font/woff2");
         mime.put("txt", "text/plain");
 
+        bt = new BtLink(this, new BtLink.Listener() {
+            public void onStatus(String msg) { jsCall("KZBTJS", "onStatus", msg, null); }
+            public void onDevices(String json) { jsRaw("KZBTJS.onDevices(" + json + ")"); }
+            public void onPeerConnected(String id) { jsCall("KZBTJS", "onPeer", id, null); }
+            public void onPeerLeft(String id) { jsCall("KZBTJS", "onPeerLeft", id, null); }
+            public void onMessage(String fromId, String text) { jsCall("KZBTJS", "onMessage", fromId, text); }
+            public void onClientConnected() { jsRaw("KZBTJS.onClientConnected()"); }
+            public void onStopped(String reason) { jsCall("KZBTJS", "onStopped", reason, null); }
+        });
+
         web = new WebView(this);
         web.setBackgroundColor(Color.parseColor("#12100E"));
 
@@ -84,6 +100,7 @@ public class MainActivity extends Activity {
         }
 
         web.addJavascriptInterface(new Bridge(), "KZApp");
+        web.addJavascriptInterface(new BtBridge(), "KZBT");
         web.setWebChromeClient(new WebChromeClient());
         web.setWebViewClient(new WebViewClient() {
             @Override
@@ -183,6 +200,113 @@ public class MainActivity extends Activity {
                         else finish();
                     }
                 });
+    }
+
+
+    private void jsRaw(final String script) {
+        ui.post(new Runnable() {
+            public void run() {
+                if (web != null) web.evaluateJavascript("(function(){try{" + script + "}catch(e){}})()", null);
+            }
+        });
+    }
+
+    /** نداء JS آمن: الدالة بتتنادى بس لو موجودة. */
+    private void jsCall(String obj, String fn, String a, String b) {
+        String arg1 = a == null ? "''" : quote(a);
+        String arg2 = b == null ? "''" : quote(b);
+        jsRaw("window." + obj + " && " + obj + "." + fn + " && " + obj + "." + fn + "(" + arg1 + ", " + arg2 + ")");
+    }
+
+    private String quote(String s) {
+        try { return org.json.JSONObject.quote(s == null ? "" : s); }
+        catch (Exception e) { return "''"; }
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        jsRaw("window.KZP && KZP.onAppPause && KZP.onAppPause()");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        jsRaw("window.KZP && KZP.onAppResume && KZP.onAppResume()");
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] granted) {
+        super.onRequestPermissionsResult(code, perms, granted);
+        if (code != REQ_BT) return;
+        boolean ok = BtLink.hasPermissions(this);
+        jsRaw("KZBTJS && KZBTJS.onPerms(" + (ok ? "true" : "false") + ")");
+    }
+
+    public class BtBridge {
+
+        @JavascriptInterface
+        public boolean available() {
+            return bt != null && bt.adapterReady();
+        }
+
+        @JavascriptInterface
+        public boolean enabled() {
+            return bt != null && bt.isEnabled();
+        }
+
+        @JavascriptInterface
+        public boolean granted() {
+            return BtLink.hasPermissions(MainActivity.this);
+        }
+
+        @JavascriptInterface
+        public void askPerms() {
+            runOnUiThread(new Runnable() {
+                public void run() {
+                    if (BtLink.hasPermissions(MainActivity.this)) {
+                        jsRaw("KZBTJS && KZBTJS.onPerms(true)");
+                    } else {
+                        requestPermissions(BtLink.neededPermissions(), REQ_BT);
+                    }
+                }
+            });
+        }
+
+        @JavascriptInterface
+        public void devices() {
+            if (bt != null) bt.listDevices();
+        }
+
+        @JavascriptInterface
+        public void host() {
+            if (bt != null) bt.startHost();
+        }
+
+        @JavascriptInterface
+        public void join(String mac) {
+            if (bt != null && mac != null) bt.connectTo(mac);
+        }
+
+        @JavascriptInterface
+        public void send(String to, String text) {
+            if (bt != null && to != null && text != null) bt.send(to, text);
+        }
+
+        @JavascriptInterface
+        public void sendAll(String text) {
+            if (bt != null && text != null) bt.sendAll(text);
+        }
+
+        @JavascriptInterface
+        public void stop() {
+            if (bt != null) bt.stop("");
+        }
+
+        @JavascriptInterface
+        public int peers() {
+            return bt == null ? 0 : bt.peerCount();
+        }
     }
 
     public class Bridge {

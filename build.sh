@@ -38,7 +38,7 @@ python3 "$ROOT/prepare.py" "$OUT"
 # ---------- 3) الكود ----------
 "$JAVAC" -source 8 -target 8 -nowarn -encoding UTF-8 \
   -bootclasspath "$PLATFORM/android.jar" -classpath "$PLATFORM/android.jar" \
-  -d "$OUT/classes" "$ROOT/MainActivity.java"
+  -d "$OUT/classes" $(find "$ROOT" -maxdepth 1 -name '*.java')
 "$BT/d8" --lib "$PLATFORM/android.jar" --min-api "$MIN_SDK" --output "$OUT/dex" \
   $(find "$OUT/classes" -name '*.class')
 
